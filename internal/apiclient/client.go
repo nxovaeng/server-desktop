@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -459,6 +460,35 @@ func (c *Client) RestartPanel(ctx context.Context) (PanelRestartResponse, error)
 func (c *Client) GetLogs(ctx context.Context, service string, lines int) (LogsResponse, error) {
 	path := fmt.Sprintf("/api/v1/logs?service=%s&lines=%d", url.QueryEscape(service), lines)
 	return doEnvelope[LogsResponse](ctx, c, http.MethodGet, path, nil)
+}
+
+// AuditLogFilter narrows GetAuditLogs results.
+type AuditLogFilter struct {
+	Limit  int
+	Offset int
+	Method string
+	Q      string
+}
+
+func (c *Client) GetAuditLogs(ctx context.Context, f AuditLogFilter) (AuditLogListResponse, error) {
+	q := url.Values{}
+	if f.Limit > 0 {
+		q.Set("limit", strconv.Itoa(f.Limit))
+	}
+	if f.Offset > 0 {
+		q.Set("offset", strconv.Itoa(f.Offset))
+	}
+	if f.Method != "" {
+		q.Set("method", f.Method)
+	}
+	if f.Q != "" {
+		q.Set("q", f.Q)
+	}
+	path := "/api/v1/audit-logs"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	return doEnvelope[AuditLogListResponse](ctx, c, http.MethodGet, path, nil)
 }
 
 // Subscription & API Nginx and Cloudflare Tunnel

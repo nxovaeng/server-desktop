@@ -1,6 +1,7 @@
 import type {
   APINginxResponse,
   APITokenDTO,
+  AuditLogListResponse,
   CFTunnelActionResponse,
   CFTunnelInstallResponse,
   CFTunnelStatus,
@@ -232,6 +233,7 @@ interface WailsAppBinding {
   RestartPanelAndReconnect(): Promise<ConnectionStatus>
   UpdateBackendViaSSH(): Promise<BackendUpdateResult>
   GetLogs(serviceName: string, lines: number): Promise<LogsResponse>
+  GetAuditLogs(limit: number, offset: number, method: string, q: string): Promise<AuditLogListResponse>
   ApplySubscriptionNginx(): Promise<SubscriptionNginxResponse>
   DisableSubscriptionNginx(): Promise<SubscriptionNginxResponse>
   ApplyAPINginx(): Promise<APINginxResponse>
@@ -433,6 +435,8 @@ const rawDesktopApi = {
   restartPanelAndReconnect: () => getApp().RestartPanelAndReconnect(),
   updateBackendViaSSH: () => getApp().UpdateBackendViaSSH(),
   getLogs: (serviceName: string, lines: number) => getApp().GetLogs(serviceName, lines),
+  getAuditLogs: (limit = 100, offset = 0, method = '', q = '') =>
+    getApp().GetAuditLogs(limit, offset, method, q),
 
   applySubscriptionNginx: () => getApp().ApplySubscriptionNginx(),
   disableSubscriptionNginx: () => getApp().DisableSubscriptionNginx(),

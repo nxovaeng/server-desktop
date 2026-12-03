@@ -803,6 +803,25 @@ export interface LogsResponse {
   content: string
 }
 
+export interface AuditLogDTO {
+  id: string
+  created_at: string
+  token_id: string
+  token_name: string
+  token_prefix: string
+  method: string
+  path: string
+  params: string
+  status_code: number
+  success: boolean
+  client_ip: string
+}
+
+export interface AuditLogListResponse {
+  logs: AuditLogDTO[]
+  total: number
+}
+
 // ===== Proton VPN Wireproxy =====
 
 export interface PVPNStatusResponse {

@@ -812,6 +812,25 @@ type LogsResponse struct {
 	Content string `json:"content"`
 }
 
+type AuditLogDTO struct {
+	ID          string    `json:"id"`
+	CreatedAt   time.Time `json:"created_at"`
+	TokenID     string    `json:"token_id"`
+	TokenName   string    `json:"token_name"`
+	TokenPrefix string    `json:"token_prefix"`
+	Method      string    `json:"method"`
+	Path        string    `json:"path"`
+	Params      string    `json:"params"`
+	StatusCode  int       `json:"status_code"`
+	Success     bool      `json:"success"`
+	ClientIP    string    `json:"client_ip"`
+}
+
+type AuditLogListResponse struct {
+	Logs  []AuditLogDTO `json:"logs"`
+	Total int64         `json:"total"`
+}
+
 // ===== Proton VPN Wireproxy =====
 
 type PVPNStatusResponse struct {

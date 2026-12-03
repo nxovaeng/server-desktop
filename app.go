@@ -869,6 +869,16 @@ func (a *App) GetLogs(serviceName string, lines int) (apiclient.LogsResponse, er
 	return c.GetLogs(ctx, serviceName, lines)
 }
 
+func (a *App) GetAuditLogs(limit, offset int, method, q string) (apiclient.AuditLogListResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.AuditLogListResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.GetAuditLogs(ctx, apiclient.AuditLogFilter{Limit: limit, Offset: offset, Method: method, Q: q})
+}
+
 // ===== Subscription Nginx & Cloudflare Tunnel =====
 
 func (a *App) ApplySubscriptionNginx() (apiclient.SubscriptionNginxResponse, error) {
