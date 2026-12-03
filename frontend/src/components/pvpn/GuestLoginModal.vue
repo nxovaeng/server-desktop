@@ -31,7 +31,7 @@
       >
         <n-input
           v-model:value="form.proxyUrl"
-          placeholder="https://protonvpn-next-web--main.smh01-mirrors.deno.net/api"
+          placeholder="https://yeahnot.smh01.net.eu.org/api"
           class="font-mono text-xs w-full"
         />
       </n-form-item>

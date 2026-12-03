@@ -447,7 +447,7 @@ const portRules: FormRules = {
 
 const showGuestModal = ref(false)
 const guestProxyMode = ref<'proxy' | 'direct'>('proxy')
-const guestProxyUrl = ref('https://protonvpn-next-web--main.smh01-mirrors.deno.net/api')
+const guestProxyUrl = ref('https://yeahnot.smh01.net.eu.org/api')
 
 const showCaptchaModal = ref(false)
 const captchaWebUrl = ref('')
@@ -723,7 +723,7 @@ async function handleContinueCaptcha() {
 }
 
 async function openExternalDenoHelper() {
-  const url = 'https://protonvpn-next-web--main.smh01-mirrors.deno.net'
+  const url = 'https://home.smh01.net.eu.org'
   try {
     await desktopApi.openBrowserURL(url)
   } catch {
