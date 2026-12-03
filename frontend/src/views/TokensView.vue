@@ -22,6 +22,15 @@
         <n-form-item label="Token 名称" required>
           <n-input v-model:value="createForm.name" placeholder="例如：macbook-work / ci-deploy" />
         </n-form-item>
+        <n-form-item label="角色权限" required>
+          <n-select
+            v-model:value="createForm.role"
+            :options="[
+              { label: '管理员（全部权限）', value: 'admin' },
+              { label: '只读（仅查看，禁止写操作与 Token 管理）', value: 'read-only' }
+            ]"
+          />
+        </n-form-item>
         <n-form-item label="有效天数">
           <n-input-number
             v-model:value="createForm.expires_days"
@@ -53,7 +62,8 @@
           请立即复制并保存下方 API Token！关闭弹窗后服务端仅保留哈希值，无法再次查看明文。
         </n-alert>
         <div class="text-xs text-muted">
-          名称：<span class="text-strong font-medium">{{ createdResp.token.name }}</span> · 过期时间：
+          名称：<span class="text-strong font-medium">{{ createdResp.token.name }}</span> · 角色：
+          <span class="text-strong font-medium">{{ createdResp.token.role === 'read-only' ? '只读' : '管理员' }}</span> · 过期时间：
           <span class="mono">{{ createdResp.token.expires_at ? createdResp.token.expires_at.slice(0, 10) : '永不过期' }}</span>
         </div>
         <div class="p-3 rounded surface-code border border-subtle mono text-sm break-all select-all text-accent">
@@ -85,6 +95,7 @@ const creating = ref(false)
 const showCreateModal = ref(false)
 const createForm = reactive({
   name: '',
+  role: 'admin',
   expires_days: null as number | null
 })
 
@@ -125,6 +136,15 @@ const columns: DataTableColumns<APITokenDTO> = [
     key: 'status',
     width: 85,
     render: (t) => tokenStatusTag(t)
+  },
+  {
+    title: '角色',
+    key: 'role',
+    width: 90,
+    render: (t) =>
+      h(NTag, { size: 'small', type: t.role === 'read-only' ? 'info' : 'default' }, () =>
+        t.role === 'read-only' ? '只读' : '管理员'
+      )
   },
   {
     title: '过期时间',
@@ -184,6 +204,7 @@ async function load() {
 
 function openCreate() {
   createForm.name = ''
+  createForm.role = 'admin'
   createForm.expires_days = null
   showCreateModal.value = true
 }
@@ -198,6 +219,7 @@ async function createToken() {
     const days = createForm.expires_days && createForm.expires_days > 0 ? createForm.expires_days : null
     const res = await desktopApi.createToken({
       name: createForm.name.trim(),
+      role: createForm.role,
       expires_days: days
     })
     showCreateModal.value = false
