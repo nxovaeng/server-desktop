@@ -3,6 +3,16 @@ import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { shallowMount, type VueWrapper } from '@vue/test-utils'
 import { flushPromises } from '@/test-utils'
+import type {
+  OutboundDTO,
+  PVPNActionResponse,
+  PVPNConfigResponse,
+  PVPNConnectResponse,
+  PVPNCountriesResponse,
+  PVPNLoginResponse,
+  PVPNServersResponse,
+  PVPNStatusResponse
+} from '@/api/types'
 import PVPNView from './PVPNView.vue'
 
 // PVPNView 父组件流程（P2-14）：访客登录 → captcha 续登 → 会话导入。
@@ -23,19 +33,49 @@ vi.mock('naive-ui', async (importOriginal) => {
 })
 
 const apiStubs = vi.hoisted(() => ({
-  getPVPNStatus: vi.fn(() => Promise.resolve({})),
-  getPVPNCountries: vi.fn(() => Promise.resolve({ countries: [] })),
-  getPVPNServers: vi.fn(() => Promise.resolve({ servers: [] })),
-  connectPVPN: vi.fn(() => Promise.resolve({ message: 'ok' })),
-  disconnectPVPN: vi.fn(() => Promise.resolve({})),
-  ensurePVPNOutbound: vi.fn(() => Promise.resolve({})),
-  getPVPNConfig: vi.fn(() => Promise.resolve({ api_proxy_url: '' })),
-  updatePVPNConfig: vi.fn(() => Promise.resolve({ message: 'ok' })),
-  loginPVPN: vi.fn(() => Promise.resolve({ human_verification_needed: false })),
-  importPVPNsession: vi.fn(() => Promise.resolve({})),
-  pvpnServiceAction: vi.fn(() => Promise.resolve({ message: 'ok' })),
-  installPVPN: vi.fn(() => Promise.resolve({ message: 'ok' })),
-  openBrowserURL: vi.fn(() => Promise.resolve(undefined))
+  getPVPNStatus: vi.fn((): Promise<PVPNStatusResponse> => Promise.resolve({} as PVPNStatusResponse)),
+  getPVPNCountries: vi.fn((): Promise<PVPNCountriesResponse> =>
+    Promise.resolve({ countries: [] })
+  ),
+  getPVPNServers: vi.fn((): Promise<PVPNServersResponse> => Promise.resolve({ servers: [] })),
+  connectPVPN: vi.fn((): Promise<PVPNConnectResponse> =>
+    Promise.resolve({ success: true, server: '', message: 'ok' })
+  ),
+  disconnectPVPN: vi.fn((): Promise<PVPNActionResponse> =>
+    Promise.resolve({ success: true, message: 'ok' })
+  ),
+  ensurePVPNOutbound: vi.fn((): Promise<OutboundDTO> => Promise.resolve({} as OutboundDTO)),
+  getPVPNConfig: vi.fn((): Promise<PVPNConfigResponse> =>
+    Promise.resolve({
+      socks_port: 1080,
+      socks_host: '127.0.0.1',
+      data_dir: '',
+      session_path: '',
+      api_proxy_url: ''
+    })
+  ),
+  updatePVPNConfig: vi.fn((): Promise<PVPNConfigResponse> =>
+    Promise.resolve({
+      socks_port: 1080,
+      socks_host: '127.0.0.1',
+      data_dir: '',
+      session_path: '',
+      message: 'ok'
+    })
+  ),
+  loginPVPN: vi.fn((): Promise<PVPNLoginResponse> =>
+    Promise.resolve({ success: true, message: '', human_verification_needed: false })
+  ),
+  importPVPNsession: vi.fn((): Promise<PVPNLoginResponse> =>
+    Promise.resolve({ success: true, message: '' })
+  ),
+  pvpnServiceAction: vi.fn((): Promise<PVPNActionResponse> =>
+    Promise.resolve({ success: true, message: 'ok' })
+  ),
+  installPVPN: vi.fn((): Promise<PVPNActionResponse> =>
+    Promise.resolve({ success: true, message: 'ok' })
+  ),
+  openBrowserURL: vi.fn((): Promise<void> => Promise.resolve())
 }))
 
 vi.mock('@/api/client', async (importOriginal) => {
@@ -115,6 +155,8 @@ describe('PVPNView 访客登录流程', () => {
 
   it('登录返回 human_verification_needed 时切到 Captcha 窗并记录 token 供续登', async () => {
     apiStubs.loginPVPN.mockResolvedValueOnce({
+      success: true,
+      message: '',
       human_verification_needed: true,
       captcha_web_url: 'https://verify.proton.me/?token=x',
       captcha_token: 'tok-123'
@@ -132,11 +174,13 @@ describe('PVPNView 访客登录流程', () => {
   it('Captcha 窗点继续：用存的 token + 同一代理续登，成功后关闭 Captcha 窗', async () => {
     apiStubs.loginPVPN
       .mockResolvedValueOnce({
+        success: true,
+        message: '',
         human_verification_needed: true,
         captcha_web_url: 'https://verify.proton.me/?token=x',
         captcha_token: 'tok-123'
       })
-      .mockResolvedValueOnce({ human_verification_needed: false, message: '验证通过' })
+      .mockResolvedValueOnce({ success: true, message: '验证通过', human_verification_needed: false })
     const wrapper = mountView()
     await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'proxy', proxyUrl: 'https://p.example/api' })
     await modal(wrapper, 'CaptchaModal').vm.$emit('continue')
@@ -150,11 +194,13 @@ describe('PVPNView 访客登录流程', () => {
   it('Captcha 续登仍需验证时提示重新验证，Captcha 窗保持打开', async () => {
     apiStubs.loginPVPN
       .mockResolvedValueOnce({
+        success: true,
+        message: '',
         human_verification_needed: true,
         captcha_web_url: 'https://verify.proton.me/?token=x',
         captcha_token: 'tok-123'
       })
-      .mockResolvedValueOnce({ human_verification_needed: true })
+      .mockResolvedValueOnce({ success: true, message: '', human_verification_needed: true })
     const wrapper = mountView()
     await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'proxy', proxyUrl: 'https://p.example/api' })
     await modal(wrapper, 'CaptchaModal').vm.$emit('continue')

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { UNAUTHORIZED_MESSAGE, useConnectionStore } from './connection'
+import type { ProfileListResult, ServerProfile } from '@/api/client'
 
 // connection store：401 统一处理入口（handleUnauthorized）与连接流程。
 // desktopApi 整体 mock，只保留真实的 formatError / setUnauthorizedHandler。
 
 const apiStubs = vi.hoisted(() => ({
-  listProfiles: vi.fn(() =>
+  listProfiles: vi.fn((): Promise<ProfileListResult> =>
     Promise.resolve({ profiles: [], active_profile_id: '' })
   ),
   getConnectionStatus: vi.fn(() =>
@@ -37,7 +38,7 @@ vi.mock('@/api/client', async (importOriginal) => {
   return { ...actual, desktopApi: apiStubs }
 })
 
-const profile1 = {
+const profile1: ServerProfile = {
   id: 'p1',
   name: 'Node 1',
   mode: 'direct',
@@ -167,7 +168,7 @@ describe('useConnectionStore 连接流程', () => {
       new Error('unknown SSH host key for 1.2.3.4 (fingerprint: SHA256:abc123)')
     )
     const store = makeStore()
-    store.profiles = [profile1 as never]
+    store.profiles = [profile1]
     const st = await store.connect('p1')
     expect(st).toBeNull()
     expect(store.tofuChallenge).toEqual({
