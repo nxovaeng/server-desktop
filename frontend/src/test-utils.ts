@@ -19,7 +19,10 @@ export const StubNModal = defineComponent({
   props: { show: { type: Boolean, default: false } },
   emits: ['update:show'],
   setup(props, { slots }) {
-    return () => (props.show ? h('div', { class: 'n-modal-stub' }, slots.default?.()) : null)
+    return () =>
+      props.show
+        ? h('div', { class: 'n-modal-stub' }, [slots.default?.(), slots.footer?.()])
+        : null
   }
 })
 
@@ -60,6 +63,15 @@ export const StubNForm = defineComponent({
   }
 })
 
+export const StubNCard = defineComponent({
+  name: 'NCard',
+  setup(_, { slots }) {
+    // 卡片的操作区在 #action 插槽里（连接/部署/编辑/删除按钮），只渲染
+    // default 会丢掉它；其余插槽仍不渲染。
+    return () => h('div', { class: 'ncard-stub' }, [slots.default?.(), slots.action?.()])
+  }
+})
+
 export const naiveStubs: Record<string, Component> = {
   NModal: StubNModal,
   NButton: StubNButton,
@@ -69,9 +81,13 @@ export const naiveStubs: Record<string, Component> = {
   NAlert: slotStub('NAlert'),
   NRadioGroup: slotStub('NRadioGroup'),
   NRadio: slotStub('NRadio'),
+  NRadioButton: slotStub('NRadioButton'),
+  NGrid: slotStub('NGrid'),
+  NGridItem: slotStub('NGridItem'),
+  NEmpty: slotStub('NEmpty'),
   NSpace: slotStub('NSpace'),
   NSelect: slotStub('NSelect'),
-  NCard: slotStub('NCard'),
+  NCard: StubNCard,
   NTag: slotStub('NTag'),
   NSwitch: slotStub('NSwitch'),
   NPopconfirm: slotStub('NPopconfirm'),
