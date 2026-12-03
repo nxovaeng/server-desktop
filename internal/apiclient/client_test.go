@@ -3,8 +3,10 @@ package apiclient
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 )
 
@@ -226,5 +228,107 @@ func TestHealthNon200MapsStatus(t *testing.T) {
 	}
 	if apiErr.HTTPStatus != http.StatusServiceUnavailable {
 		t.Fatalf("HTTPStatus = %d, want 503", apiErr.HTTPStatus)
+	}
+}
+
+func TestStreamLogsReceivesEventsAndIgnoresHeartbeats(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var mu sync.Mutex
+	var received []LogsResponse
+	var handlerErr string
+	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("service"); got != "xray" {
+			mu.Lock()
+			handlerErr = fmt.Sprintf("service = %q, want xray", got)
+			mu.Unlock()
+		}
+		if got := r.URL.Query().Get("lines"); got != "100" {
+			mu.Lock()
+			handlerErr = fmt.Sprintf("lines = %q, want 100", got)
+			mu.Unlock()
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer xrp_test-token" {
+			mu.Lock()
+			handlerErr = fmt.Sprintf("Authorization = %q, want Bearer xrp_test-token", got)
+			mu.Unlock()
+		}
+		if got := r.Header.Get("Accept"); got != "text/event-stream" {
+			mu.Lock()
+			handlerErr = fmt.Sprintf("Accept = %q, want text/event-stream", got)
+			mu.Unlock()
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			mu.Lock()
+			handlerErr = "ResponseWriter does not implement Flusher"
+			mu.Unlock()
+			return
+		}
+		fmt.Fprint(w, "event: log\ndata: {\"service\":\"xray\",\"lines\":100,\"content\":\"line1\\nline2\"}\n\n")
+		flusher.Flush()
+		fmt.Fprint(w, ": heartbeat\n\n")
+		flusher.Flush()
+		fmt.Fprint(w, "event: log\ndata: {\"service\":\"xray\",\"lines\":100,\"content\":\"line1\\nline2\\nline3\"}\n\n")
+		flusher.Flush()
+		<-r.Context().Done()
+	})
+	defer srv.Close()
+
+	err := c.StreamLogs(ctx, "xray", 100, func(ev LogsResponse) {
+		mu.Lock()
+		received = append(received, ev)
+		n := len(received)
+		mu.Unlock()
+		if n == 2 {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("StreamLogs error = %v, want context.Canceled", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if handlerErr != "" {
+		t.Fatal(handlerErr)
+	}
+	if len(received) != 2 {
+		t.Fatalf("received %d events, want 2 (heartbeat must not dispatch)", len(received))
+	}
+	if received[0].Content != "line1\nline2" {
+		t.Fatalf("event 0 content = %q, want %q", received[0].Content, "line1\nline2")
+	}
+	if received[1].Content != "line1\nline2\nline3" {
+		t.Fatalf("event 1 content = %q, want %q", received[1].Content, "line1\nline2\nline3")
+	}
+}
+
+func TestStreamLogsNon200ReturnsAPIError(t *testing.T) {
+	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"success":false,"error":{"code":"UNAUTHORIZED","message":"token expired"}}`))
+	})
+	defer srv.Close()
+
+	called := false
+	err := c.StreamLogs(context.Background(), "xray", 100, func(LogsResponse) { called = true })
+	if called {
+		t.Fatal("onEvent must not be called on a non-2xx response")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("error = %T %v, want *APIError", err, err)
+	}
+	if apiErr.Code != ErrUnauthorized || apiErr.HTTPStatus != http.StatusUnauthorized {
+		t.Fatalf("apiErr = %+v, want code UNAUTHORIZED status 401", apiErr)
+	}
+}
+
+func TestStreamLogsNilHandlerIsError(t *testing.T) {
+	c := NewClient("http://127.0.0.1:1", "tok", nil)
+	if err := c.StreamLogs(context.Background(), "xray", 100, nil); err == nil {
+		t.Fatal("StreamLogs with nil onEvent returned nil error")
 	}
 }

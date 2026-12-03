@@ -1,6 +1,7 @@
 package apiclient
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -460,6 +461,118 @@ func (c *Client) RestartPanel(ctx context.Context) (PanelRestartResponse, error)
 func (c *Client) GetLogs(ctx context.Context, service string, lines int) (LogsResponse, error) {
 	path := fmt.Sprintf("/api/v1/logs?service=%s&lines=%d", url.QueryEscape(service), lines)
 	return doEnvelope[LogsResponse](ctx, c, http.MethodGet, path, nil)
+}
+
+// LogEventHandler receives one LogsResponse per SSE `log` event.
+type LogEventHandler func(LogsResponse)
+
+// StreamLogs opens GET /api/v1/logs/stream (SSE) and invokes onEvent for
+// every `log` event until ctx is cancelled, the server closes the stream,
+// or a non-2xx response is received. Backend heartbeat comments
+// (": heartbeat") carry no payload and are ignored. The returned error is
+// ctx.Err() when the stream ends because ctx was cancelled.
+//
+// The shared httpClient has an overall 180s timeout, which would kill a
+// long-lived stream, so the request runs on a client sharing the same
+// transport (direct or SSH-tunnelled dialer) but with no timeout.
+func (c *Client) StreamLogs(ctx context.Context, service string, lines int, onEvent LogEventHandler) error {
+	if onEvent == nil {
+		return fmt.Errorf("StreamLogs: onEvent is nil")
+	}
+	path := fmt.Sprintf("/api/v1/logs/stream?service=%s&lines=%d", url.QueryEscape(service), lines)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("create request: %w", err)
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+
+	transport := c.httpClient.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	resp, err := (&http.Client{Transport: transport}).Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		raw, _ := io.ReadAll(resp.Body)
+		var errEnv ErrorResponse
+		if json.Unmarshal(raw, &errEnv) == nil && errEnv.Error.Code != "" {
+			apiErr := &APIError{
+				HTTPStatus: resp.StatusCode,
+				Code:       errEnv.Error.Code,
+				Message:    errEnv.Error.Message,
+				Details:    errEnv.Error.Details,
+			}
+			c.setLastErr(apiErr)
+			return apiErr
+		}
+		apiErr := &APIError{HTTPStatus: resp.StatusCode, Message: strings.TrimSpace(string(raw))}
+		c.setLastErr(apiErr)
+		return apiErr
+	}
+	c.setLastErr(nil)
+
+	return readSSEEvents(resp.Body, onEvent, func() error { return ctx.Err() })
+}
+
+// readSSEEvents parses a text/event-stream body, invoking onEvent for each
+// dispatched `log` event. ctxErr reports whether the read ended because the
+// caller's context was cancelled, so a cancelled stream surfaces ctx.Err()
+// instead of a spurious read error.
+func readSSEEvents(body io.Reader, onEvent LogEventHandler, ctxErr func() error) error {
+	reader := bufio.NewReader(body)
+	var eventName string
+	var dataLines []string
+	dispatch := func() {
+		defer func() {
+			eventName = ""
+			dataLines = nil
+		}()
+		if len(dataLines) == 0 {
+			return
+		}
+		// The backend only emits `log` events; anything else is ignored.
+		if eventName != "" && eventName != "log" {
+			return
+		}
+		var payload LogsResponse
+		if err := json.Unmarshal([]byte(strings.Join(dataLines, "\n")), &payload); err != nil {
+			return
+		}
+		onEvent(payload)
+	}
+	for {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if ctxErr() != nil {
+				return ctxErr()
+			}
+			if err == io.EOF {
+				dispatch()
+				return nil
+			}
+			return err
+		}
+		line = strings.TrimRight(line, "\r\n")
+		switch {
+		case line == "":
+			dispatch()
+		case strings.HasPrefix(line, ":"):
+			// SSE comment (backend heartbeat): ignore.
+		case strings.HasPrefix(line, "event:"):
+			eventName = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+		case strings.HasPrefix(line, "data:"):
+			// A single space after "data:" is part of the SSE framing,
+			// not the payload; strip at most one leading space.
+			dataLines = append(dataLines, strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
+		}
+	}
 }
 
 // AuditLogFilter narrows GetAuditLogs results.

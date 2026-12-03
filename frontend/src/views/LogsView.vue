@@ -13,7 +13,7 @@
               { label: 'WireGuard (wg0)', value: 'wireguard' },
               { label: 'Nginx', value: 'nginx' }
             ]"
-            @update:value="load"
+            @update:value="startStream"
           />
           <n-select
             v-model:value="lines"
@@ -25,7 +25,7 @@
               { label: '500 行', value: 500 },
               { label: '1000 行', value: 1000 }
             ]"
-            @update:value="load"
+            @update:value="startStream"
           />
           <n-select
             v-model:value="levelFilter"
@@ -45,9 +45,21 @@
             class="w-48"
             placeholder="关键字过滤..."
           />
-          <div class="flex items-center gap-1.5 px-2 text-xs text-secondary">
-            <n-switch v-model:value="autoRefresh" size="small" />
-            <span>自动刷新 (3s)</span>
+          <div
+            class="flex items-center gap-1.5 px-2 text-xs"
+            :title="streamError || undefined"
+          >
+            <span
+              :class="
+                streamState === 'live'
+                  ? 'text-green-500'
+                  : streamState === 'polling'
+                    ? 'text-amber-500'
+                    : 'text-secondary'
+              "
+              >●</span
+            >
+            <span class="text-secondary">{{ streamStatusText }}</span>
           </div>
           <n-button size="small" :disabled="!conn.status.connected" :loading="loading" @click="load">
             刷新
@@ -65,7 +77,7 @@
               <span class="mono text-strong">{{ filteredLines.length }}</span> /
               <span class="mono">{{ totalLines }}</span> 行
             </span>
-            <span v-if="lastUpdated" class="mono">最近拉取：{{ lastUpdated }}</span>
+            <span v-if="lastUpdated" class="mono">最近更新：{{ lastUpdated }}</span>
           </div>
           <pre
             class="p-3 rounded surface-code border border-subtle mono text-xs overflow-auto h-[520px] whitespace-pre-wrap break-all leading-relaxed"
@@ -133,8 +145,20 @@
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NTag, useMessage, type DataTableColumns } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
-import type { AuditLogDTO } from '@/api/types'
+import type { AuditLogDTO, LogsResponse } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
+
+// Wails runtime 经 window.runtime 注入（与 client.ts 取 window.go.main.App
+// 同一模式），不在这里 import wailsjs 生成代码。
+function eventsOn(eventName: string, callback: (...data: any[]) => void): () => void {
+  const runtime = (
+    window as unknown as {
+      runtime?: { EventsOn?: (name: string, cb: (...data: any[]) => void) => () => void }
+    }
+  ).runtime
+  if (!runtime?.EventsOn) return () => {}
+  return runtime.EventsOn(eventName, callback)
+}
 
 type LogService = 'xray' | 'panel' | 'wireguard' | 'nginx'
 type LevelFilter = 'ALL' | 'ERROR' | 'WARN' | 'INFO'
@@ -150,8 +174,22 @@ const keyword = ref('')
 const rawContent = ref('')
 const lastUpdated = ref('')
 const loading = ref(false)
-const autoRefresh = ref(false)
+// SSE 实时流状态：live = 流推送中；polling = 流不可用，已回落到 3s 轮询；
+// connecting = 正在建流（8s 内无首个事件也回落轮询）。
+const streamState = ref<'connecting' | 'live' | 'polling'>('connecting')
+const streamError = ref('')
 let timer: ReturnType<typeof setInterval> | null = null
+let streamWatchdog: ReturnType<typeof setTimeout> | null = null
+let offStream: (() => void) | null = null
+let offStreamError: (() => void) | null = null
+
+const streamStatusText = computed(() => {
+  if (streamState.value === 'live') return '实时流'
+  if (streamState.value === 'polling') {
+    return streamError.value ? '轮询 (3s) · 流断开' : '轮询 (3s)'
+  }
+  return '连接中…'
+})
 
 // ---- 操作审计 ----
 const auditLogs = ref<AuditLogDTO[]>([])
@@ -206,7 +244,14 @@ async function loadAudit() {
 }
 
 function onTabChange(name: string) {
-  if (name === 'audit') loadAudit()
+  if (name === 'audit') {
+    // 切走即停流、停轮询，审计页只按需拉取，不受日志流影响。
+    stopStream()
+    stopTimer()
+    loadAudit()
+  } else {
+    startStream()
+  }
 }
 
 const allLines = computed(() => {
@@ -275,27 +320,93 @@ function stopTimer() {
   }
 }
 
-watch(autoRefresh, (enabled) => {
-  stopTimer()
-  if (enabled) {
-    load()
-    timer = setInterval(() => {
-      if (conn.status.connected && !loading.value) {
-        load()
-      }
-    }, 3000)
+function clearWatchdog() {
+  if (streamWatchdog !== null) {
+    clearTimeout(streamWatchdog)
+    streamWatchdog = null
   }
-})
+}
+
+function stopStream() {
+  clearWatchdog()
+  desktopApi.stopLogsStream().catch(() => {
+    // 流本就没在跑或桥不可用时静默即可，轮询兜底不受影响。
+  })
+}
+
+// SSE 建流失败或断开时回落到 3s 轮询（仍用同一 load() 拉取）。
+function startPolling() {
+  streamState.value = 'polling'
+  stopTimer()
+  load()
+  timer = setInterval(() => {
+    if (conn.status.connected && !loading.value) {
+      load()
+    }
+  }, 3000)
+}
+
+function startStream() {
+  if (!conn.status.connected || tab.value !== 'logs') return
+  stopTimer()
+  streamState.value = 'connecting'
+  streamError.value = ''
+  clearWatchdog()
+  // 8s 内既无事件也无报错（如建流挂起），视为流不可用，回落轮询。
+  streamWatchdog = setTimeout(() => {
+    if (streamState.value === 'connecting') startPolling()
+  }, 8000)
+  desktopApi.startLogsStream(service.value, lines.value).catch(() => {
+    if (tab.value === 'logs' && conn.status.connected) startPolling()
+  })
+}
+
+watch(
+  () => conn.status.connected,
+  (connected) => {
+    if (!connected) {
+      stopStream()
+      stopTimer()
+      streamState.value = 'connecting'
+    } else if (tab.value === 'logs') {
+      startStream()
+    }
+  }
+)
 
 watch(
   () => conn.status.profile_id,
   (id) => {
     if (id && conn.status.connected) {
-      load()
+      startStream()
     }
   }
 )
 
-onMounted(load)
-onBeforeUnmount(stopTimer)
+onMounted(() => {
+  offStream = eventsOn('logs:stream', (payload: LogsResponse) => {
+    clearWatchdog()
+    // 切换服务/行数后旧流的在途事件可能晚到，按服务过滤掉。
+    if (payload.service !== service.value) return
+    stopTimer()
+    streamState.value = 'live'
+    streamError.value = ''
+    rawContent.value = payload.content || ''
+    lastUpdated.value = new Date().toLocaleTimeString()
+  })
+  offStreamError = eventsOn('logs:stream-error', (payload: { message?: string }) => {
+    streamError.value = payload?.message || '日志流断开'
+    if (tab.value === 'logs' && conn.status.connected) startPolling()
+  })
+  startStream()
+})
+
+onBeforeUnmount(() => {
+  stopStream()
+  stopTimer()
+  offStream?.()
+  offStreamError?.()
+  offStream = null
+  offStreamError = null
+})
 </script>

@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -19,6 +21,15 @@ type App struct {
 	ctx      context.Context
 	profiles *store.ProfileStore
 	session  *session.Manager
+
+	// logsStreamCancel stops the currently running SSE log stream, if
+	// any. Guarded by logsStreamMu; only one stream runs at a time.
+	// logsStreamGen identifies the current stream generation so a
+	// superseded goroutine does not clear its successor's cancel func
+	// (func values cannot be compared).
+	logsStreamMu     sync.Mutex
+	logsStreamCancel context.CancelFunc
+	logsStreamGen    int
 }
 
 // NewApp creates a new App instance.
@@ -39,6 +50,7 @@ func (a *App) startup(ctx context.Context) {
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	a.StopLogsStream()
 	a.session.Disconnect()
 }
 
@@ -117,6 +129,7 @@ func (a *App) ConnectProfile(id string, trustTOFU bool) (*session.ConnectionStat
 }
 
 func (a *App) Disconnect() {
+	a.StopLogsStream()
 	a.session.Disconnect()
 }
 
@@ -867,6 +880,60 @@ func (a *App) GetLogs(serviceName string, lines int) (apiclient.LogsResponse, er
 	ctx, cancel := a.callCtx()
 	defer cancel()
 	return c.GetLogs(ctx, serviceName, lines)
+}
+
+// StartLogsStream starts (or restarts) the SSE log stream for the given
+// service and returns immediately; the stream runs in the background.
+// Each `log` event is forwarded to the frontend as a "logs:stream" Wails
+// event carrying a LogsResponse, and a stream failure is forwarded as a
+// "logs:stream-error" event carrying {message}. Only one stream runs at a
+// time: starting a new one stops the previous. The stream ends on
+// StopLogsStream, Disconnect, or shutdown; a context-cancellation stop is
+// not reported as an error.
+func (a *App) StartLogsStream(serviceName string, lines int) error {
+	c, err := a.client()
+	if err != nil {
+		return err
+	}
+	if a.ctx == nil {
+		return errors.New("app context is not initialised")
+	}
+	a.logsStreamMu.Lock()
+	if a.logsStreamCancel != nil {
+		a.logsStreamCancel()
+	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.logsStreamCancel = cancel
+	a.logsStreamGen++
+	gen := a.logsStreamGen
+	a.logsStreamMu.Unlock()
+
+	go func() {
+		defer func() {
+			a.logsStreamMu.Lock()
+			if a.logsStreamGen == gen {
+				a.logsStreamCancel = nil
+			}
+			a.logsStreamMu.Unlock()
+		}()
+		err := c.StreamLogs(ctx, serviceName, lines, func(ev apiclient.LogsResponse) {
+			runtime.EventsEmit(ctx, "logs:stream", ev)
+		})
+		if err != nil && ctx.Err() == nil {
+			runtime.EventsEmit(ctx, "logs:stream-error", map[string]string{"message": err.Error()})
+		}
+	}()
+	return nil
+}
+
+// StopLogsStream stops the currently running SSE log stream, if any.
+func (a *App) StopLogsStream() {
+	a.logsStreamMu.Lock()
+	defer a.logsStreamMu.Unlock()
+	if a.logsStreamCancel != nil {
+		a.logsStreamCancel()
+		a.logsStreamCancel = nil
+	}
 }
 
 func (a *App) GetAuditLogs(limit, offset int, method, q string) (apiclient.AuditLogListResponse, error) {

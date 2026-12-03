@@ -233,6 +233,8 @@ interface WailsAppBinding {
   RestartPanelAndReconnect(): Promise<ConnectionStatus>
   UpdateBackendViaSSH(): Promise<BackendUpdateResult>
   GetLogs(serviceName: string, lines: number): Promise<LogsResponse>
+  StartLogsStream(serviceName: string, lines: number): Promise<void>
+  StopLogsStream(): Promise<void>
   GetAuditLogs(limit: number, offset: number, method: string, q: string): Promise<AuditLogListResponse>
   ApplySubscriptionNginx(): Promise<SubscriptionNginxResponse>
   DisableSubscriptionNginx(): Promise<SubscriptionNginxResponse>
@@ -435,6 +437,9 @@ const rawDesktopApi = {
   restartPanelAndReconnect: () => getApp().RestartPanelAndReconnect(),
   updateBackendViaSSH: () => getApp().UpdateBackendViaSSH(),
   getLogs: (serviceName: string, lines: number) => getApp().GetLogs(serviceName, lines),
+  startLogsStream: (serviceName: string, lines: number) =>
+    getApp().StartLogsStream(serviceName, lines),
+  stopLogsStream: () => getApp().StopLogsStream(),
   getAuditLogs: (limit = 100, offset = 0, method = '', q = '') =>
     getApp().GetAuditLogs(limit, offset, method, q),
 
