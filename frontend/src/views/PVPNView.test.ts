@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { shallowMount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises } from '@/test-utils'
+import PVPNView from './PVPNView.vue'
+
+// PVPNView 父组件流程（P2-14）：访客登录 → captcha 续登 → 会话导入。
+// 用 shallowMount：三个 Modal 子组件与 naive-ui 全部自动桩化，只测父组件
+// 的状态机与 desktopApi 调用参数；connection store 用真实 pinia（默认未连接，
+// onMounted 的 loadData 直接返回，不发任何请求）。
+
+const messageStub = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  warning: vi.fn(),
+  info: vi.fn()
+}))
+
+vi.mock('naive-ui', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('naive-ui')>()
+  return { ...actual, useMessage: () => messageStub }
+})
+
+const apiStubs = vi.hoisted(() => ({
+  getPVPNStatus: vi.fn(() => Promise.resolve({})),
+  getPVPNCountries: vi.fn(() => Promise.resolve({ countries: [] })),
+  getPVPNServers: vi.fn(() => Promise.resolve({ servers: [] })),
+  connectPVPN: vi.fn(() => Promise.resolve({ message: 'ok' })),
+  disconnectPVPN: vi.fn(() => Promise.resolve({})),
+  ensurePVPNOutbound: vi.fn(() => Promise.resolve({})),
+  getPVPNConfig: vi.fn(() => Promise.resolve({ api_proxy_url: '' })),
+  updatePVPNConfig: vi.fn(() => Promise.resolve({ message: 'ok' })),
+  loginPVPN: vi.fn(() => Promise.resolve({ human_verification_needed: false })),
+  importPVPNsession: vi.fn(() => Promise.resolve({})),
+  pvpnServiceAction: vi.fn(() => Promise.resolve({ message: 'ok' })),
+  installPVPN: vi.fn(() => Promise.resolve({ message: 'ok' })),
+  openBrowserURL: vi.fn(() => Promise.resolve(undefined))
+}))
+
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return { ...actual, desktopApi: apiStubs }
+})
+
+type ViewWrapper = VueWrapper
+
+function mountView(): ViewWrapper {
+  return shallowMount(PVPNView, {
+    global: { plugins: [createPinia()] }
+  })
+}
+
+function modal(wrapper: ViewWrapper, name: string) {
+  const m = wrapper.findComponent({ name })
+  if (!m.exists()) throw new Error(`modal not found: ${name}`)
+  return m
+}
+
+/** 点 PVPNView 顶栏的按钮打开对应 Modal：测试环境未全局注册 naive-ui，
+ * <n-button> 是未解析的原生自定义元素，@click 即原生监听，直接 trigger 即可。 */
+async function clickViewButton(wrapper: ViewWrapper, text: string) {
+  const btn = wrapper.findAll('n-button').find((b) => b.text().includes(text))
+  if (!btn) throw new Error(`view button not found: ${text}`)
+  await btn.trigger('click')
+  await flushPromises()
+  await nextTick()
+}
+
+async function emitSubmit(wrapper: ViewWrapper, modalName: string, payload: unknown) {
+  await modal(wrapper, modalName).vm.$emit('submit', payload)
+  await flushPromises()
+  await nextTick()
+}
+
+describe('PVPNView 访客登录流程', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  it('挂载时未连接不发请求（onMounted loadData 直接返回）', async () => {
+    mountView()
+    await flushPromises()
+    expect(apiStubs.getPVPNStatus).not.toHaveBeenCalled()
+    expect(apiStubs.getPVPNCountries).not.toHaveBeenCalled()
+  })
+
+  it('proxy 模式访客登录成功：loginPVPN 用空 token + 代理地址，关闭登录窗并提示', async () => {
+    const wrapper = mountView()
+    await emitSubmit(wrapper, 'GuestLoginModal', {
+      mode: 'proxy',
+      proxyUrl: 'https://proxy.example/api'
+    })
+    expect(apiStubs.loginPVPN).toHaveBeenCalledWith('', 'https://proxy.example/api')
+    expect(modal(wrapper, 'GuestLoginModal').props('show')).toBe(false)
+    expect(messageStub.success).toHaveBeenCalledWith(expect.stringContaining('登录成功'))
+  })
+
+  it('direct 模式访客登录：loginPVPN 的代理参数为空串', async () => {
+    const wrapper = mountView()
+    await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'direct', proxyUrl: '' })
+    expect(apiStubs.loginPVPN).toHaveBeenCalledWith('', '')
+  })
+
+  it('访客登录失败时报错提示，登录窗保持打开', async () => {
+    apiStubs.loginPVPN.mockRejectedValueOnce(new Error('network down'))
+    const wrapper = mountView()
+    await clickViewButton(wrapper, '访客登录')
+    expect(modal(wrapper, 'GuestLoginModal').props('show')).toBe(true)
+    await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'proxy', proxyUrl: 'https://p.example/api' })
+    expect(messageStub.error).toHaveBeenCalledWith('访客登录失败: network down')
+    expect(modal(wrapper, 'GuestLoginModal').props('show')).toBe(true)
+  })
+
+  it('登录返回 human_verification_needed 时切到 Captcha 窗并记录 token 供续登', async () => {
+    apiStubs.loginPVPN.mockResolvedValueOnce({
+      human_verification_needed: true,
+      captcha_web_url: 'https://verify.proton.me/?token=x',
+      captcha_token: 'tok-123'
+    })
+    const wrapper = mountView()
+    await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'proxy', proxyUrl: 'https://p.example/api' })
+    expect(modal(wrapper, 'GuestLoginModal').props('show')).toBe(false)
+    expect(modal(wrapper, 'CaptchaModal').props('show')).toBe(true)
+    expect(modal(wrapper, 'CaptchaModal').props('captchaWebUrl')).toBe(
+      'https://verify.proton.me/?token=x'
+    )
+    expect(messageStub.warning).toHaveBeenCalledWith('Proton 触发人机验证，请在弹出窗口中完成验证')
+  })
+
+  it('Captcha 窗点继续：用存的 token + 同一代理续登，成功后关闭 Captcha 窗', async () => {
+    apiStubs.loginPVPN
+      .mockResolvedValueOnce({
+        human_verification_needed: true,
+        captcha_web_url: 'https://verify.proton.me/?token=x',
+        captcha_token: 'tok-123'
+      })
+      .mockResolvedValueOnce({ human_verification_needed: false, message: '验证通过' })
+    const wrapper = mountView()
+    await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'proxy', proxyUrl: 'https://p.example/api' })
+    await modal(wrapper, 'CaptchaModal').vm.$emit('continue')
+    await flushPromises()
+    await nextTick()
+    expect(apiStubs.loginPVPN).toHaveBeenNthCalledWith(2, 'tok-123', 'https://p.example/api')
+    expect(modal(wrapper, 'CaptchaModal').props('show')).toBe(false)
+    expect(messageStub.success).toHaveBeenCalledWith('验证通过')
+  })
+
+  it('Captcha 续登仍需验证时提示重新验证，Captcha 窗保持打开', async () => {
+    apiStubs.loginPVPN
+      .mockResolvedValueOnce({
+        human_verification_needed: true,
+        captcha_web_url: 'https://verify.proton.me/?token=x',
+        captcha_token: 'tok-123'
+      })
+      .mockResolvedValueOnce({ human_verification_needed: true })
+    const wrapper = mountView()
+    await emitSubmit(wrapper, 'GuestLoginModal', { mode: 'proxy', proxyUrl: 'https://p.example/api' })
+    await modal(wrapper, 'CaptchaModal').vm.$emit('continue')
+    await flushPromises()
+    await nextTick()
+    expect(modal(wrapper, 'CaptchaModal').props('show')).toBe(true)
+    expect(messageStub.warning).toHaveBeenCalledWith('验证尚未通过或已失效，请重新在浏览器完成验证后点击')
+  })
+
+  it('无 captcha token 时点继续直接报错（不调 loginPVPN）', async () => {
+    const wrapper = mountView()
+    await modal(wrapper, 'CaptchaModal').vm.$emit('continue')
+    await flushPromises()
+    expect(messageStub.error).toHaveBeenCalledWith('未找到有效的验证 Token')
+    expect(apiStubs.loginPVPN).not.toHaveBeenCalled()
+  })
+})
+
+describe('PVPNView 会话导入流程', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  it('导入成功：调 importPVPNsession，关闭导入窗并提示', async () => {
+    const wrapper = mountView()
+    const payload = { access_token: 'ACC', refresh_token: 'REF', uid: 'U', user_id: '' }
+    await emitSubmit(wrapper, 'SessionImportModal', payload)
+    expect(apiStubs.importPVPNsession).toHaveBeenCalledWith(payload)
+    expect(modal(wrapper, 'SessionImportModal').props('show')).toBe(false)
+    expect(messageStub.success).toHaveBeenCalledWith(expect.stringContaining('导入成功'))
+  })
+
+  it('导入失败时报错提示，导入窗保持打开', async () => {
+    apiStubs.importPVPNsession.mockRejectedValueOnce(new Error('invalid refresh_token'))
+    const wrapper = mountView()
+    await clickViewButton(wrapper, '导入会话')
+    expect(modal(wrapper, 'SessionImportModal').props('show')).toBe(true)
+    await emitSubmit(wrapper, 'SessionImportModal', {
+      access_token: 'ACC',
+      refresh_token: 'BAD',
+      uid: 'U',
+      user_id: ''
+    })
+    expect(messageStub.error).toHaveBeenCalledWith('导入失败: invalid refresh_token')
+    expect(modal(wrapper, 'SessionImportModal').props('show')).toBe(true)
+  })
+})
