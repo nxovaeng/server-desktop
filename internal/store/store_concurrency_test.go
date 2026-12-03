@@ -166,27 +166,40 @@ func TestProfileStoreConcurrentSetActiveAndDelete(t *testing.T) {
 		t.Fatalf("active profile %q was never written (corrupt state)", activeID)
 	}
 
-	// 确定性收尾：删掉当前 active 后，active 必须落到某个存活 profile 上。
-	if activeID != "" {
-		if err := ps.Delete(activeID); err != nil {
+	// 确定性收尾（此时已无并发操作）：把 active 显式切到一个存活
+	// profile 再删它，active 必须落到另一个存活 profile 上。
+	if len(profiles) > 0 {
+		survivor := profiles[0].ID
+		if err := ps.SetActive(survivor); err != nil {
 			t.Fatal(err)
 		}
-		_, activeAfter, err := ps.List()
-		if err != nil {
+		if err := ps.Delete(survivor); err != nil {
 			t.Fatal(err)
 		}
-		if activeAfter == activeID {
-			t.Fatalf("active still points at deleted profile %q", activeID)
-		}
-		for _, p := range profiles {
-			if p.ID == activeAfter {
-				return
-			}
-		}
-		if activeAfter != "" {
-			t.Fatalf("active %q is not among surviving profiles", activeAfter)
+		assertActiveIsSurvivor(t, ps, survivor)
+	}
+}
+
+// assertActiveIsSurvivor：当前 active 只能是 "" 或某个存活 profile，
+// 且绝不能是刚删掉的 id。
+func assertActiveIsSurvivor(t *testing.T, ps *store.ProfileStore, deletedID string) {
+	t.Helper()
+	profiles, activeID, err := ps.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if activeID == deletedID {
+		t.Fatalf("active still points at deleted profile %q", deletedID)
+	}
+	if activeID == "" {
+		return
+	}
+	for _, p := range profiles {
+		if p.ID == activeID {
+			return
 		}
 	}
+	t.Fatalf("active %q is not among surviving profiles", activeID)
 }
 
 func TestMemoryVaultConcurrentAccess(t *testing.T) {
