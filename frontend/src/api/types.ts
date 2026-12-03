@@ -857,7 +857,6 @@ export interface PVPNCountriesResponse {
 export interface PVPNServerDTO {
   name: string
   entry_ip: string
-  exit_ip: string
   country: string
   tier: number
   load: number
