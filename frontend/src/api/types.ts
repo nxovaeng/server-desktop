@@ -38,6 +38,7 @@ export interface AuthVerifyResponse {
   token_id: string
   token_name: string
   token_prefix: string
+  token_role: string
   version: string
   server_public_host: string
   sub_domain: string
@@ -49,6 +50,7 @@ export interface APITokenDTO {
   id: string
   name: string
   token_prefix: string
+  role: string
   expires_at: string | null
   revoked: boolean
   last_used_at: string | null
@@ -64,6 +66,7 @@ export interface TokenListResponse {
 export interface CreateTokenRequest {
   name: string
   expires_days?: number | null
+  role?: string
 }
 
 export interface CreateTokenResponse {
