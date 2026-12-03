@@ -7,7 +7,10 @@
           敏感凭据（API Token、SSH 密码与私钥口令）均保存在系统 Keyring 中，本地配置文件仅存连接元数据。
         </p>
       </div>
-      <n-button type="primary" @click="openCreate">新增节点 Profile</n-button>
+      <div class="flex gap-2">
+        <n-button secondary :disabled="conn.status.connected || conn.deploying" @click="openDeployNew">部署节点</n-button>
+        <n-button type="primary" @click="openCreate">新增节点 Profile</n-button>
+      </div>
     </div>
 
     <n-grid :cols="2" :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
@@ -105,13 +108,7 @@
           <n-form-item label="SSH 认证方式">
             <n-select
               v-model:value="form.ssh_auth_type"
-              :options="[
-                { label: '本地私钥文件 (~/.ssh/id_ed25519)', value: 'key_file' },
-                { label: '粘贴私钥 PEM 内容', value: 'key_pem' },
-                { label: 'SSH 密码登录', value: 'password' },
-                { label: 'SSH 密码登录 (keyboard-interactive，部分加固服务器)', value: 'keyboard_interactive' },
-                { label: '系统 SSH Agent (SSH_AUTH_SOCK)', value: 'agent' }
-              ]"
+              :options="sshAuthOptions"
             />
           </n-form-item>
           <n-form-item v-if="form.ssh_auth_type === 'key_file'" label="私钥文件路径">
@@ -191,7 +188,57 @@
       @update:show="(v: boolean) => { if (!v) stopDeployTimer() }"
     >
       <div class="space-y-3 text-sm">
-        <div class="text-xs text-muted">
+        <template v-if="deployMode === 'new' && !deployTarget">
+          <div class="text-xs text-muted">
+            填写 SSH 目标后开始部署：先新建一个 SSH 节点（不填 Token），再经 SSH 执行
+            <span class="mono">install.sh install</span>：预检后从 GitHub Release 下载二进制并安装，需 root 或免密 sudo，耗时几分钟；装完自动保存初始 Token 并连接。
+          </div>
+          <n-form ref="deployFormRef" :model="deployForm" :rules="deployRules" label-placement="left" label-width="130" size="small">
+            <n-form-item label="节点名称">
+              <n-input v-model:value="deployForm.name" placeholder="留空自动用 用户@主机 生成" />
+            </n-form-item>
+            <n-form-item label="SSH 主机" path="ssh_host" required>
+              <n-input v-model:value="deployForm.ssh_host" placeholder="VPS 公网 IP 或域名" />
+            </n-form-item>
+            <n-form-item label="SSH 端口" path="ssh_port" required>
+              <n-input-number v-model:value="deployForm.ssh_port" :min="1" :max="65535" class="w-32" />
+            </n-form-item>
+            <n-form-item label="SSH 用户" path="ssh_user" required>
+              <n-input v-model:value="deployForm.ssh_user" placeholder="root" />
+            </n-form-item>
+            <n-form-item label="SSH 认证方式">
+              <n-select v-model:value="deployForm.ssh_auth_type" :options="sshAuthOptions" />
+            </n-form-item>
+            <n-form-item v-if="deployForm.ssh_auth_type === 'key_file'" label="私钥文件路径">
+              <n-input v-model:value="deployForm.ssh_key_path" placeholder="~/.ssh/id_ed25519（留空自动探测）" />
+            </n-form-item>
+            <n-form-item v-if="deployForm.ssh_auth_type === 'key_pem'" label="私钥 PEM">
+              <n-input
+                v-model:value="deploySecrets.ssh_key_pem"
+                type="textarea"
+                :rows="3"
+                placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+              />
+            </n-form-item>
+            <n-form-item v-if="deployForm.ssh_auth_type === 'key_file' || deployForm.ssh_auth_type === 'key_pem'" label="私钥口令 (可选)">
+              <n-input
+                v-model:value="deploySecrets.ssh_key_passphrase"
+                type="password"
+                show-password-on="click"
+                placeholder="无口令请留空"
+              />
+            </n-form-item>
+            <n-form-item v-if="deployForm.ssh_auth_type === 'password' || deployForm.ssh_auth_type === 'keyboard_interactive'" label="SSH 密码">
+              <n-input
+                v-model:value="deploySecrets.ssh_password"
+                type="password"
+                show-password-on="click"
+                placeholder="输入 SSH 登录密码"
+              />
+            </n-form-item>
+          </n-form>
+        </template>
+        <div v-else class="text-xs text-muted">
           在节点 <strong class="text-secondary">{{ deployTarget?.name }}</strong>（<span class="mono">{{ deployTarget?.ssh_user }}@{{ deployTarget?.ssh_host }}:{{ deployTarget?.ssh_port }}</span>）上经 SSH 执行
           <span class="mono">install.sh install</span>：预检后从 GitHub Release 下载二进制并安装，需 root 或免密 sudo，耗时几分钟；装完自动保存初始 Token 并连接。
         </div>
@@ -245,9 +292,19 @@ import {
   desktopApi,
   formatError,
   type ProfileSecrets,
-  type ServerProfile
+  type ServerProfile,
+  type SSHAuthType
 } from '@/api/client'
 import { useConnectionStore } from '@/stores/connection'
+
+// SSH 认证方式选项（新增节点表单与部署新建目标共用）
+const sshAuthOptions = [
+  { label: '本地私钥文件 (~/.ssh/id_ed25519)', value: 'key_file' },
+  { label: '粘贴私钥 PEM 内容', value: 'key_pem' },
+  { label: 'SSH 密码登录', value: 'password' },
+  { label: 'SSH 密码登录 (keyboard-interactive，部分加固服务器)', value: 'keyboard_interactive' },
+  { label: '系统 SSH Agent (SSH_AUTH_SOCK)', value: 'agent' }
+]
 
 const conn = useConnectionStore()
 const message = useMessage()
@@ -264,6 +321,51 @@ const deployProfileId = ref('')
 const deployVersion = ref('latest')
 const deployElapsed = ref(0)
 let deployTimer: number | null = null
+
+// 顶栏“部署节点”：新建目标模式（不用先建节点）
+const deployMode = ref<'existing' | 'new'>('existing')
+const deployFormRef = ref<FormInst | null>(null)
+const deployForm = reactive<{
+  name: string
+  ssh_host: string
+  ssh_port: number
+  ssh_user: string
+  ssh_auth_type: SSHAuthType
+  ssh_key_path: string
+}>({
+  name: '',
+  ssh_host: '',
+  ssh_port: 22,
+  ssh_user: 'root',
+  ssh_auth_type: 'key_file',
+  ssh_key_path: ''
+})
+const deploySecrets = reactive<ProfileSecrets>({
+  api_token: '',
+  ssh_password: '',
+  ssh_key_pem: '',
+  ssh_key_passphrase: ''
+})
+
+// 部署新建目标只走 SSH，三个字段恒校验（与新增节点表单的 SSH 规则同款）
+const deployRules: FormRules = {
+  ssh_host: {
+    validator: (_rule, value) => !!String(value || '').trim() || new Error('请填写 SSH 主机'),
+    trigger: ['blur', 'input']
+  },
+  ssh_port: {
+    validator: (_rule, value) => {
+      if (value === null || value === undefined || value === '') return new Error('请填写 SSH 端口')
+      const n = Number(value)
+      return (Number.isInteger(n) && n >= 1 && n <= 65535) || new Error('SSH 端口需为 1-65535 的整数')
+    },
+    trigger: ['blur', 'change']
+  },
+  ssh_user: {
+    validator: (_rule, value) => !!String(value || '').trim() || new Error('请填写 SSH 用户'),
+    trigger: ['blur', 'input']
+  }
+}
 
 function startDeployTimer() {
   stopDeployTimer()
@@ -285,6 +387,7 @@ onUnmounted(() => {
 })
 
 function openDeploy(p: ServerProfile) {
+  deployMode.value = 'existing'
   deployTarget.value = p
   deployProfileId.value = p.id
   deployVersion.value = 'latest'
@@ -294,7 +397,67 @@ function openDeploy(p: ServerProfile) {
   showDeployModal.value = true
 }
 
+function openDeployNew() {
+  deployMode.value = 'new'
+  Object.assign(deployForm, {
+    name: '',
+    ssh_host: '',
+    ssh_port: 22,
+    ssh_user: 'root',
+    ssh_auth_type: 'key_file',
+    ssh_key_path: ''
+  })
+  Object.assign(deploySecrets, {
+    api_token: '',
+    ssh_password: '',
+    ssh_key_pem: '',
+    ssh_key_passphrase: ''
+  })
+  deployTarget.value = null
+  deployProfileId.value = ''
+  deployVersion.value = 'latest'
+  conn.deployResult = null
+  conn.deployTofuChallenge = null
+  deployElapsed.value = 0
+  showDeployModal.value = true
+}
+
 async function runDeploy() {
+  // 新建目标模式：先保存一个 SSH 节点（不填 Token），拿到 id 再走同一套部署流程；
+  // 建好的节点即使部署失败也保留，可从卡片上重试或改配置。
+  if (deployMode.value === 'new' && !deployTarget.value) {
+    try {
+      await deployFormRef.value?.validate()
+    } catch {
+      return
+    }
+    const host = deployForm.ssh_host.trim()
+    const user = deployForm.ssh_user.trim() || 'root'
+    const name = deployForm.name.trim() || `${user}@${host}`
+    try {
+      const saved = await desktopApi.saveProfile(
+        {
+          name,
+          mode: 'ssh_tunnel',
+          ssh_host: host,
+          ssh_port: deployForm.ssh_port,
+          ssh_user: user,
+          ssh_auth_type: deployForm.ssh_auth_type,
+          ssh_key_path: deployForm.ssh_key_path,
+          remote_bind_host: '127.0.0.1',
+          remote_panel_port: 8082,
+          has_api_token: false
+        },
+        { ...deploySecrets }
+      )
+      deployTarget.value = saved
+      deployProfileId.value = saved.id
+      await conn.loadProfiles()
+    } catch (err) {
+      message.error('保存节点失败: ' + formatError(err))
+      return
+    }
+  }
   if (!deployTarget.value) return
   const version = deployVersion.value.trim() || 'latest'
   startDeployTimer()
