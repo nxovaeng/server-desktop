@@ -96,8 +96,8 @@ func TestProfileStoreSetActiveRejectsUnknownID(t *testing.T) {
 	ps := store.NewProfileStore(filepath.Join(t.TempDir(), "profiles.json"), store.NewMemoryVault())
 
 	saved, err := ps.Save(store.ServerProfile{
-		Name:    "Tokyo VPS",
-		Mode:    store.ModeDirect,
+		Name:      "Tokyo VPS",
+		Mode:      store.ModeDirect,
 		DirectURL: "http://127.0.0.1:8082",
 	}, &store.ProfileSecrets{APIToken: "tok"})
 	if err != nil {
@@ -125,8 +125,8 @@ func TestProfileStoreSetActiveRejectsUnknownID(t *testing.T) {
 
 	// "" 仍可显式清空选择。
 	other, err := ps.Save(store.ServerProfile{
-		Name:    "Osaka VPS",
-		Mode:    store.ModeDirect,
+		Name:      "Osaka VPS",
+		Mode:      store.ModeDirect,
 		DirectURL: "http://127.0.0.1:8083",
 	}, &store.ProfileSecrets{APIToken: "tok"})
 	if err != nil {
