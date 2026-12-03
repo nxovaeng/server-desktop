@@ -335,22 +335,24 @@
         <div class="text-xs text-muted">
           修改 WireProxy 本地 SOCKS5 监听端口及可选的 API 代理。保存后将自动更新服务端系统设置、更新 Xray 的 proton 出站端口，并热重启 WireProxy 代理进程。
         </div>
-        <n-form-item label="SOCKS5 监听端口 (1-65535)" :show-feedback="false">
-          <n-input-number
-            v-model:value="customPort"
-            :min="1"
-            :max="65535"
-            placeholder="默认 1080"
-            class="w-full"
-          />
-        </n-form-item>
-        <n-form-item label="Proton API 代理地址 (可选，用于访客免验证码)" :show-feedback="false">
-          <n-input
-            v-model:value="customProxyUrl"
-            placeholder="默认直连，或如 https://.../api"
-            class="font-mono text-xs w-full"
-          />
-        </n-form-item>
+        <n-form ref="portFormRef" :model="portForm" :rules="portRules">
+          <n-form-item label="SOCKS5 监听端口 (1-65535)" path="port" :show-feedback="false">
+            <n-input-number
+              v-model:value="portForm.port"
+              :min="1"
+              :max="65535"
+              placeholder="默认 1080"
+              class="w-full"
+            />
+          </n-form-item>
+          <n-form-item label="Proton API 代理地址 (可选，用于访客免验证码)" path="proxyUrl" :show-feedback="false">
+            <n-input
+              v-model:value="portForm.proxyUrl"
+              placeholder="默认直连，或如 https://.../api"
+              class="font-mono text-xs w-full"
+            />
+          </n-form-item>
+        </n-form>
         <div class="flex justify-end gap-2 pt-2">
           <n-button size="small" @click="showPortModal = false">取消</n-button>
           <n-button
@@ -365,188 +367,45 @@
       </div>
     </n-modal>
 
-    <!-- Proton 匿名访客登录弹窗 -->
-    <n-modal
+    <!-- Proton 匿名访客登录弹窗（组件：components/pvpn/GuestLoginModal.vue） -->
+    <GuestLoginModal
       v-model:show="showGuestModal"
-      preset="card"
-      title="Proton 匿名访客登录"
-      size="small"
-      style="max-width: 520px"
-    >
-      <div class="space-y-4 text-xs">
-        <n-alert type="info" :show-icon="false">
-          <div class="leading-relaxed">
-            由于 VPS 云机房 IP 会触发 Proton 防刷人机验证（Code 9001），推荐<strong>启用 API 边缘代理</strong>进行注册。边缘代理节点（如 Deno Deploy）出口 IP 为全球 CDN 边缘，可免验证码直接获取凭据并自动签发 24 小时 WireGuard 证书。
-          </div>
-        </n-alert>
+      :logging-in="loggingIn"
+      :initial-mode="guestProxyMode"
+      :initial-proxy-url="guestProxyUrl"
+      @submit="handleDoGuestLogin"
+    />
 
-        <n-form-item label="注册路由模式" :show-feedback="false">
-          <n-radio-group v-model:value="guestProxyMode">
-            <n-space>
-              <n-radio value="proxy">通过 API 代理注册（推荐，免验证码）</n-radio>
-              <n-radio value="direct">直连官方 API（若 VPS IP 干净）</n-radio>
-            </n-space>
-          </n-radio-group>
-        </n-form-item>
-
-        <n-form-item
-          v-if="guestProxyMode === 'proxy'"
-          label="API 代理地址 (Deno / Cloudflare Proxy)"
-          :show-feedback="false"
-        >
-          <n-input
-            v-model:value="guestProxyUrl"
-            placeholder="https://protonvpn-next-web--main.smh01-mirrors.deno.net/api"
-            class="font-mono text-xs w-full"
-          />
-        </n-form-item>
-
-        <div class="text-muted text-[11px] leading-relaxed">
-          • 注册成功后，底层 WireGuard 流量直连 Proton 节点，无需过代理。<br />
-          • 支持自建或使用社区 Deno Deploy 独立代理。
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-subtle">
-          <n-button size="small" @click="showGuestModal = false">取消</n-button>
-          <n-button
-            size="small"
-            type="primary"
-            :loading="loggingIn"
-            @click="handleDoGuestLogin"
-          >
-            一键登录并激活
-          </n-button>
-        </div>
-      </div>
-    </n-modal>
-
-    <!-- Proton 人机验证 (CAPTCHA) 引导弹窗 -->
-    <n-modal
+    <!-- Proton 人机验证 (CAPTCHA) 引导弹窗（组件：components/pvpn/CaptchaModal.vue） -->
+    <CaptchaModal
       v-model:show="showCaptchaModal"
-      preset="card"
-      title="Proton 人机验证 (CAPTCHA)"
-      size="small"
-      style="max-width: 520px"
-    >
-      <div class="space-y-4">
-        <n-alert type="warning" size="small">
-          由于远程服务器使用的是数据中心/VPS 机房 IP，Proton 触发了官方防滥用人机验证 (Code 9001)。
-        </n-alert>
+      :captcha-web-url="captchaWebUrl"
+      :logging-in="loggingIn"
+      @continue="handleContinueCaptcha"
+      @open-import="showCaptchaModal = false; showImportModal = true"
+    />
 
-        <div class="space-y-3 text-xs leading-relaxed">
-          <div class="font-medium text-strong">处理方式一（在浏览器中打开验证链接并继续）：</div>
-          <div class="text-muted">
-            1. 请复制并在浏览器（如 Chrome / Edge / Firefox）中打开下方 Proton 官方人机验证页面完成拼图：
-          </div>
-          <div class="space-y-2">
-            <n-input
-              v-model:value="captchaWebUrl"
-              readonly
-              type="textarea"
-              :rows="2"
-              placeholder="https://verify.proton.me/?..."
-              class="font-mono text-xs w-full"
-            />
-            <div class="flex items-center gap-2">
-              <n-button size="small" type="primary" @click="handleCopyCaptchaUrl">
-                复制验证链接
-              </n-button>
-              <n-button size="small" secondary @click="openCaptchaUrl">
-                在浏览器中打开 ↗
-              </n-button>
-            </div>
-          </div>
-          <div class="text-muted pt-2">
-            2. 在浏览器中完成拼图/人机验证后，回到此处点击下方按钮完成登录：
-          </div>
-          <div>
-            <n-button
-              type="success"
-              size="small"
-              :loading="loggingIn"
-              @click="handleContinueCaptcha"
-            >
-              我已完成验证，继续登录
-            </n-button>
-          </div>
-
-          <div class="pt-3 border-t border-subtle font-medium text-strong">处理方式二（直接导入已有凭据）：</div>
-          <div class="text-muted">
-            如果您在其他设备上已有现成的 Proton session.json 或账户凭据，也可以直接导入：
-          </div>
-          <div>
-            <n-button size="small" secondary @click="showCaptchaModal = false; showImportModal = true">
-              打开 Session 导入窗口
-            </n-button>
-          </div>
-        </div>
-
-        <div class="flex justify-end pt-2">
-          <n-button size="small" @click="showCaptchaModal = false">关闭</n-button>
-        </div>
-      </div>
-    </n-modal>
-
-    <!-- 导入 Proton Session 弹窗 -->
-    <n-modal
+    <!-- 导入 Proton Session 弹窗（组件：components/pvpn/SessionImportModal.vue） -->
+    <SessionImportModal
+      ref="importModalRef"
       v-model:show="showImportModal"
-      preset="card"
-      title="导入 Proton 会话凭据"
-      size="small"
-      style="max-width: 580px"
-    >
-      <div class="space-y-4 text-xs">
-        <n-alert type="info" :show-icon="false">
-          <div class="space-y-1">
-            <div class="font-medium text-strong">凭据导入与自动续期说明：</div>
-            <div>• 必须包含 <code class="mono font-semibold">access_token</code> 与 <code class="mono font-semibold">refresh_token</code>。</div>
-            <div>• <strong>会话中无需包含证书</strong>：服务端会自动使用凭据向 Proton 签发 24 小时 WireGuard 证书，并在到期前使用 <code class="mono font-semibold">refresh_token</code> 自动静默续期。</div>
-          </div>
-        </n-alert>
-
-        <n-form-item label="Session JSON 凭据内容" :show-feedback="false">
-          <n-input
-            v-model:value="importSessionJson"
-            type="textarea"
-            :rows="7"
-            placeholder='{
-  "access_token": "...",
-  "refresh_token": "...",
-  "uid": "..."
-}'
-            class="font-mono text-xs"
-          />
-        </n-form-item>
-
-        <div class="flex items-center justify-between text-muted text-[11px] pt-1">
-          <span>提示：支持兼容标准 JSON（大小写驼峰或下划线命名均可）</span>
-          <n-button text size="tiny" type="primary" @click="openExternalDenoHelper">
-            打开 ProtonVPN-Next Web 获取 Token ↗
-          </n-button>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-subtle">
-          <n-button size="small" @click="showImportModal = false">取消</n-button>
-          <n-button
-            size="small"
-            type="primary"
-            :loading="importingSession"
-            @click="handleImportSession"
-          >
-            导入并激活
-          </n-button>
-        </div>
-      </div>
-    </n-modal>
+      :importing="importingSession"
+      @submit="handleImportSession"
+      @open-helper="openExternalDenoHelper"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useMessage } from 'naive-ui'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type { PVPNCountryDTO, PVPNServerDTO, PVPNStatusResponse } from '@/api/types'
+import { isHttpUrl, isPort } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
+import GuestLoginModal from '@/components/pvpn/GuestLoginModal.vue'
+import CaptchaModal from '@/components/pvpn/CaptchaModal.vue'
+import SessionImportModal from '@/components/pvpn/SessionImportModal.vue'
 
 const conn = useConnectionStore()
 const message = useMessage()
@@ -562,9 +421,29 @@ const serviceActionLoading = ref('')
 const loggingIn = ref(false)
 
 const showPortModal = ref(false)
-const customPort = ref<number | null>(1080)
-const customProxyUrl = ref('')
+const portForm = reactive({
+  port: 1080 as number | null,
+  proxyUrl: ''
+})
+const portFormRef = ref<FormInst | null>(null)
 const savingPort = ref(false)
+
+const portRules: FormRules = {
+  port: {
+    validator: (_rule, value) => {
+      return isPort(value, 1, 65535) || new Error('SOCKS5 监听端口需为 1-65535 的整数')
+    },
+    trigger: ['blur', 'change']
+  },
+  proxyUrl: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isHttpUrl(v) || new Error('API 代理地址须为 http(s) URL，如 https://example.com/api')
+    },
+    trigger: ['blur', 'input']
+  }
+}
 
 const showGuestModal = ref(false)
 const guestProxyMode = ref<'proxy' | 'direct'>('proxy')
@@ -575,7 +454,7 @@ const captchaWebUrl = ref('')
 const captchaToken = ref('')
 
 const showImportModal = ref(false)
-const importSessionJson = ref('')
+const importModalRef = ref<InstanceType<typeof SessionImportModal> | null>(null)
 const importingSession = ref(false)
 
 const status = ref<PVPNStatusResponse | null>(null)
@@ -757,48 +636,30 @@ async function handleEnsureOutbound() {
 }
 
 async function openPortModal() {
-  customPort.value = status.value?.port || 1080
+  portForm.port = status.value?.port || 1080
   try {
     const cfg = await desktopApi.getPVPNConfig()
-    customProxyUrl.value = cfg.api_proxy_url || ''
+    portForm.proxyUrl = cfg.api_proxy_url || ''
   } catch {}
   showPortModal.value = true
 }
 
 async function handleSavePort() {
-  if (!customPort.value || customPort.value < 1 || customPort.value > 65535) {
-    message.error('请输入 1 - 65535 范围内的有效端口号')
+  try {
+    await portFormRef.value?.validate()
+  } catch {
     return
   }
   savingPort.value = true
   try {
-    const res = await desktopApi.updatePVPNConfig(customPort.value, customProxyUrl.value.trim())
-    message.success(res.message || `已成功更新配置 (SOCKS5 端口: ${customPort.value})`)
+    const res = await desktopApi.updatePVPNConfig(portForm.port as number, portForm.proxyUrl.trim())
+    message.success(res.message || `已成功更新配置 (SOCKS5 端口: ${portForm.port})`)
     showPortModal.value = false
     await loadData()
   } catch (err) {
     message.error('更新端口失败: ' + formatError(err))
   } finally {
     savingPort.value = false
-  }
-}
-
-async function openCaptchaUrl() {
-  if (!captchaWebUrl.value) return
-  try {
-    await desktopApi.openBrowserURL(captchaWebUrl.value)
-  } catch {
-    window.open(captchaWebUrl.value, '_blank')
-  }
-}
-
-async function handleCopyCaptchaUrl() {
-  if (!captchaWebUrl.value) return
-  try {
-    await copyToClipboard(captchaWebUrl.value)
-    message.success('已复制验证链接，请在浏览器中打开完成拼图验证')
-  } catch (err) {
-    message.error('复制失败: ' + formatError(err))
   }
 }
 
@@ -812,9 +673,12 @@ async function openGuestModal() {
   showGuestModal.value = true
 }
 
-async function handleDoGuestLogin() {
+async function handleDoGuestLogin(payload: { mode: 'proxy' | 'direct'; proxyUrl: string }) {
+  // 访客登录由 GuestLoginModal 校验后提交；记录本次所用代理，供 Captcha 续登复用
+  guestProxyMode.value = payload.mode
+  guestProxyUrl.value = payload.proxyUrl
   loggingIn.value = true
-  const proxy = guestProxyMode.value === 'proxy' ? guestProxyUrl.value.trim() : ''
+  const proxy = payload.mode === 'proxy' ? payload.proxyUrl : ''
   try {
     const res = await desktopApi.loginPVPN('', proxy)
     if (res.human_verification_needed) {
@@ -867,46 +731,19 @@ async function openExternalDenoHelper() {
   }
 }
 
-async function handleImportSession() {
-  const raw = importSessionJson.value.trim()
-  if (!raw) {
-    message.error('请输入或粘贴 Session JSON 凭据')
-    return
-  }
-  let parsed: any
-  try {
-    parsed = JSON.parse(raw)
-  } catch (e) {
-    message.error('Session 格式必须为合法 JSON')
-    return
-  }
-
-  // 兼容驼峰和下划线
-  const accessToken = String(parsed.access_token || parsed.AccessToken || '').trim()
-  const refreshToken = String(parsed.refresh_token || parsed.RefreshToken || '').trim()
-  const uid = String(parsed.uid || parsed.UID || accessToken).trim()
-  const userId = String(parsed.user_id || parsed.UserID || '').trim()
-
-  if (!accessToken) {
-    message.error('JSON 中必须包含 access_token 字段')
-    return
-  }
-  if (!refreshToken) {
-    message.error('JSON 中必须包含 refresh_token 字段（用于自动刷新续期）')
-    return
-  }
-
+async function handleImportSession(payload: {
+  access_token: string
+  refresh_token: string
+  uid: string
+  user_id: string
+}) {
+  // Session JSON 的格式与必填字段已由 SessionImportModal 的 :rules 校验
   importingSession.value = true
   try {
-    const res = await desktopApi.importPVPNsession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-      uid: uid,
-      user_id: userId
-    })
+    const res = await desktopApi.importPVPNsession(payload)
     message.success(res.message || 'Proton 会话凭据导入成功，已自动申请 24 小时 WireGuard 证书')
     showImportModal.value = false
-    importSessionJson.value = ''
+    importModalRef.value?.clear()
     await loadData()
   } catch (err) {
     message.error('导入失败: ' + formatError(err))
