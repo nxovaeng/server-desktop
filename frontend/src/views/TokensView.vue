@@ -18,11 +18,11 @@
     <n-data-table :columns="columns" :data="tokens" :loading="loading" size="small" />
 
     <n-modal v-model:show="showCreateModal" preset="card" title="签发 API Token" class="w-[460px]">
-      <n-form label-placement="left" label-width="110" size="small">
-        <n-form-item label="Token 名称" required>
+      <n-form ref="formRef" :model="createForm" :rules="rules" label-placement="left" label-width="110" size="small">
+        <n-form-item label="Token 名称" path="name" required>
           <n-input v-model:value="createForm.name" placeholder="例如：macbook-work / ci-deploy" />
         </n-form-item>
-        <n-form-item label="角色权限" required>
+        <n-form-item label="角色权限" path="role" required>
           <n-select
             v-model:value="createForm.role"
             :options="[
@@ -31,7 +31,7 @@
             ]"
           />
         </n-form-item>
-        <n-form-item label="有效天数">
+        <n-form-item label="有效天数" path="expires_days">
           <n-input-number
             v-model:value="createForm.expires_days"
             :min="0"
@@ -80,7 +80,7 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref, watch } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type { APITokenDTO, CreateTokenResponse } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
@@ -98,6 +98,42 @@ const createForm = reactive({
   role: 'admin',
   expires_days: null as number | null
 })
+
+const formRef = ref<FormInst | null>(null)
+
+const rules: FormRules = {
+  name: [
+    { required: true, message: '请填写 Token 名称', trigger: ['blur', 'input'] },
+    {
+      validator: (_rule, value) => {
+        const v = String(value || '').trim()
+        return v.length <= 64 || new Error('Token 名称不超过 64 个字符')
+      },
+      trigger: ['blur', 'input']
+    }
+  ],
+  role: [
+    {
+      required: true,
+      message: '请选择角色权限',
+      trigger: ['blur', 'change']
+    },
+    {
+      validator: (_rule, value) => {
+        return value === 'admin' || value === 'read-only' || new Error('角色只能是 admin 或 read-only')
+      },
+      trigger: ['blur', 'change']
+    }
+  ],
+  expires_days: {
+    validator: (_rule, value) => {
+      if (value === null || value === undefined || value === '') return true
+      const n = Number(value)
+      return (Number.isInteger(n) && n >= 0 && n <= 3650) || new Error('有效天数需为 0-3650 的整数（0 表示永不过期）')
+    },
+    trigger: ['blur', 'change']
+  }
+}
 
 const showSecretModal = ref(false)
 const createdResp = ref<CreateTokenResponse | null>(null)
@@ -210,8 +246,9 @@ function openCreate() {
 }
 
 async function createToken() {
-  if (!createForm.name.trim()) {
-    message.warning('请填写 Token 名称')
+  try {
+    await formRef.value?.validate()
+  } catch {
     return
   }
   creating.value = true

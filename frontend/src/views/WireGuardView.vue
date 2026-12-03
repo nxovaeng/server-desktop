@@ -131,24 +131,24 @@
     <n-data-table :columns="columns" :data="peers" :loading="loading" size="small" />
 
     <n-modal v-model:show="showServerModal" preset="card" title="WireGuard 服务端接口配置" class="w-[620px]">
-      <n-form label-placement="left" label-width="125" size="small">
+      <n-form ref="serverFormRef" :model="serverForm" :rules="serverRules" label-placement="left" label-width="125" size="small">
         <div class="grid grid-cols-2 gap-3">
-          <n-form-item label="接口名称">
+          <n-form-item label="接口名称" path="interface_name">
             <n-input v-model:value="serverForm.interface_name" class="mono" placeholder="wg0" />
           </n-form-item>
-          <n-form-item label="UDP 监听端口">
+          <n-form-item label="UDP 监听端口" path="listen_port">
             <n-input-number v-model:value="serverForm.listen_port" :min="1024" :max="65535" class="w-full" />
           </n-form-item>
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <n-form-item label="服务端虚拟网段">
+          <n-form-item label="服务端虚拟网段" path="address">
             <n-input v-model:value="serverForm.address" class="mono" placeholder="10.66.66.1/24" />
           </n-form-item>
-          <n-form-item label="MTU">
+          <n-form-item label="MTU" path="mtu">
             <n-input-number v-model:value="serverForm.mtu" :min="576" :max="1500" class="w-full" />
           </n-form-item>
         </div>
-        <n-form-item label="服务端私钥">
+        <n-form-item label="服务端私钥" path="private_key">
           <div class="flex gap-2 w-full">
             <n-input
               v-model:value="serverForm.private_key"
@@ -187,11 +187,11 @@
     </n-modal>
 
     <n-modal v-model:show="showPeerModal" preset="card" :title="editingPeerId ? '编辑 WireGuard Peer' : '新增 WireGuard Peer'" class="w-[620px]">
-      <n-form label-placement="left" label-width="125" size="small">
-        <n-form-item label="客户端名称" required>
+      <n-form ref="peerFormRef" :model="peerForm" :rules="peerRules" label-placement="left" label-width="125" size="small">
+        <n-form-item label="客户端名称" path="name" required>
           <n-input v-model:value="peerForm.name" placeholder="例如：laptop-home" />
         </n-form-item>
-        <n-form-item label="虚拟 IP (AllowedIPs)">
+        <n-form-item label="虚拟 IP (AllowedIPs)" path="allowed_ips">
           <div class="flex gap-2 w-full">
             <n-input v-model:value="peerForm.allowed_ips" class="mono" placeholder="10.66.66.2/32" />
             <n-button v-if="nextAvailableIP" size="small" @click="peerForm.allowed_ips = nextAvailableIP">
@@ -199,7 +199,7 @@
             </n-button>
           </div>
         </n-form-item>
-        <n-form-item label="客户端私钥">
+        <n-form-item label="客户端私钥" path="private_key">
           <div class="flex gap-2 w-full">
             <n-input
               v-model:value="peerForm.private_key"
@@ -211,13 +211,13 @@
             <n-button size="small" @click="genPeerKeys">本地生成密钥对</n-button>
           </div>
         </n-form-item>
-        <n-form-item label="客户端公钥" required>
+        <n-form-item label="客户端公钥" path="public_key" required>
           <div class="flex gap-2 w-full">
             <n-input v-model:value="peerForm.public_key" class="mono" placeholder="Curve25519 公钥" />
             <n-button v-if="peerForm.private_key" size="small" @click="derivePeerPubKey">从私钥推导</n-button>
           </div>
         </n-form-item>
-        <n-form-item label="PresharedKey">
+        <n-form-item label="PresharedKey" path="preshared_key">
           <n-input
             v-model:value="peerForm.preshared_key"
             type="password"
@@ -227,10 +227,10 @@
           />
         </n-form-item>
         <div class="grid grid-cols-2 gap-3">
-          <n-form-item label="Endpoint (可选)">
+          <n-form-item label="Endpoint (可选)" path="endpoint">
             <n-input v-model:value="peerForm.endpoint" class="mono" placeholder="覆盖服务器地址:端口" />
           </n-form-item>
-          <n-form-item label="Keepalive (秒)">
+          <n-form-item label="Keepalive (秒)" path="persistent_keepalive">
             <n-input-number v-model:value="peerForm.persistent_keepalive" :min="0" :max="600" class="w-full" />
           </n-form-item>
         </div>
@@ -293,7 +293,7 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref, watch } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type {
   WGPeerDTO,
@@ -301,6 +301,7 @@ import type {
   WGServerConfigDTO,
   WGServiceStatus
 } from '@/api/types'
+import { firstInvalidCSVItem, isCIDR, isHostPort, isPort, isWGKey } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -349,6 +350,103 @@ const peerForm = reactive({
 
 const showExportModal = ref(false)
 const exportCfg = ref<WGPeerExportConfigResponse | null>(null)
+
+const serverFormRef = ref<FormInst | null>(null)
+const peerFormRef = ref<FormInst | null>(null)
+
+const optionalWGKey = {
+  validator: (_rule: unknown, value: unknown) => {
+    const v = String(value || '').trim()
+    if (!v) return true
+    return isWGKey(v) || new Error('WireGuard 密钥应为 44 字符 base64（以 = 结尾）')
+  },
+  trigger: ['blur', 'input']
+}
+
+const serverRules: FormRules = {
+  interface_name: [
+    { required: true, message: '请填写接口名称', trigger: ['blur', 'input'] },
+    {
+      validator: (_rule, value) => {
+        return /^[A-Za-z0-9_-]+$/.test(String(value || '').trim()) || new Error('接口名称只能包含字母、数字、下划线与连字符')
+      },
+      trigger: ['blur', 'input']
+    }
+  ],
+  listen_port: {
+    validator: (_rule, value) => {
+      return isPort(value, 1024, 65535) || new Error('UDP 监听端口需为 1024-65535 的整数')
+    },
+    trigger: ['blur', 'change']
+  },
+  address: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写服务端虚拟网段（如 10.66.66.1/24）')
+      return isCIDR(v) || new Error('服务端虚拟网段格式不正确，如 10.66.66.1/24')
+    },
+    trigger: ['blur', 'input']
+  },
+  mtu: {
+    validator: (_rule, value) => {
+      return isPort(value, 576, 1500) || new Error('MTU 需为 576-1500 的整数')
+    },
+    trigger: ['blur', 'change']
+  },
+  private_key: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) {
+        // 服务端无已保存私钥时必填；已有则留空表示保持不变
+        if (!serverHasPrivKey.value) return new Error('请生成或填写服务端私钥')
+        return true
+      }
+      return isWGKey(v) || new Error('服务端私钥应为 44 字符 base64（以 = 结尾）')
+    },
+    trigger: ['blur', 'input']
+  }
+}
+
+const peerRules: FormRules = {
+  name: [{ required: true, message: '请填写客户端名称', trigger: ['blur', 'input'] }],
+  allowed_ips: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      const bad = firstInvalidCSVItem(v, (item) => isCIDR(item))
+      return bad === null || new Error(`虚拟 IP「${bad}」格式不正确，须为 CIDR，如 10.66.66.2/32`)
+    },
+    trigger: ['blur', 'input']
+  },
+  private_key: optionalWGKey,
+  public_key: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (v) return isWGKey(v) || new Error('客户端公钥应为 44 字符 base64（以 = 结尾）')
+      // 新建时公钥与私钥至少提供一个；编辑时留空表示沿用已保存密钥
+      if (editingPeerId.value === null && !peerForm.private_key.trim()) {
+        return new Error('请提供客户端公钥或点击本地生成密钥对')
+      }
+      return true
+    },
+    trigger: ['blur', 'input']
+  },
+  preshared_key: optionalWGKey,
+  endpoint: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isHostPort(v) || new Error('Endpoint 格式不正确，如 example.com:51820')
+    },
+    trigger: ['blur', 'input']
+  },
+  persistent_keepalive: {
+    validator: (_rule, value) => {
+      return isPort(value, 0, 600) || new Error('Keepalive 需为 0-600 的整数秒')
+    },
+    trigger: ['blur', 'change']
+  }
+}
 
 const columns: DataTableColumns<WGPeerDTO> = [
   { title: '名称', key: 'name', width: 130 },
@@ -492,6 +590,11 @@ async function genServerKeys() {
 }
 
 async function saveServer() {
+  try {
+    await serverFormRef.value?.validate()
+  } catch {
+    return
+  }
   savingServer.value = true
   try {
     const updated = await desktopApi.updateWGServer({
@@ -569,12 +672,9 @@ async function derivePeerPubKey() {
 }
 
 async function savePeer() {
-  if (!peerForm.name.trim()) {
-    message.warning('请填写客户端名称')
-    return
-  }
-  if (!peerForm.public_key.trim() && !peerForm.private_key.trim() && !editingPeerId.value) {
-    message.warning('请提供客户端公钥或点击本地生成密钥对')
+  try {
+    await peerFormRef.value?.validate()
+  } catch {
     return
   }
   savingPeer.value = true

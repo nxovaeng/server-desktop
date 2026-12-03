@@ -16,11 +16,11 @@
     <n-data-table :columns="columns" :data="outbounds" :loading="loading" size="small" />
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑出站' : '新增出站'" class="w-[640px]">
-      <n-form label-placement="left" label-width="130" size="small">
-        <n-form-item label="标签 (Tag)">
+      <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="130" size="small">
+        <n-form-item label="标签 (Tag)" path="tag">
           <n-input v-model:value="form.tag" placeholder="留空自动生成" />
         </n-form-item>
-        <n-form-item label="协议类型" required>
+        <n-form-item label="协议类型" path="type" required>
           <n-select
             v-model:value="form.type"
             :options="[
@@ -33,7 +33,7 @@
           />
         </n-form-item>
 
-        <n-form-item label="服务器地址 / 端口">
+        <n-form-item label="服务器地址 / 端口" path="server">
           <div class="flex gap-2 w-full">
             <n-input v-model:value="form.server" placeholder="IP 或域名" class="flex-1" />
             <n-input-number v-model:value="form.port" :min="1" :max="65535" class="w-32" />
@@ -61,7 +61,7 @@
               <n-button size="tiny" secondary @click="parseWGConf">解析配置并填充</n-button>
             </div>
           </n-form-item>
-          <n-form-item label="私钥 (SecretKey)">
+          <n-form-item label="私钥 (SecretKey)" path="wg_secret_key">
             <div class="flex gap-2 w-full">
               <n-input
                 v-model:value="form.wg_secret_key"
@@ -75,16 +75,16 @@
           <n-form-item label="本地公钥">
             <n-input v-model:value="form.wg_client_pub_key" class="mono" readonly />
           </n-form-item>
-          <n-form-item label="对端服务器公钥">
+          <n-form-item label="对端服务器公钥" path="wg_public_key">
             <n-input v-model:value="form.wg_public_key" class="mono" />
           </n-form-item>
-          <n-form-item label="本地 IPv4 / IPv6">
+          <n-form-item label="本地 IPv4 / IPv6" path="wg_local_ipv4">
             <div class="flex gap-2 w-full">
               <n-input v-model:value="form.wg_local_ipv4" placeholder="172.16.0.2/32" />
               <n-input v-model:value="form.wg_local_ipv6" placeholder="可选 IPv6" />
             </div>
           </n-form-item>
-          <n-form-item label="Reserved / MTU">
+          <n-form-item label="Reserved / MTU" path="wg_mtu">
             <div class="flex gap-2 w-full">
               <n-input v-model:value="form.wg_reserved" placeholder="[0,0,0]" />
               <n-input-number v-model:value="form.wg_mtu" :min="576" :max="1500" class="w-32" />
@@ -93,7 +93,7 @@
         </template>
 
         <template v-else-if="form.type === 'trojan'">
-          <n-form-item label="Trojan 密码">
+          <n-form-item label="Trojan 密码" path="trojan_password">
             <n-input
               v-model:value="form.trojan_password"
               type="password"
@@ -101,7 +101,7 @@
               :placeholder="flags.has_trojan_password ? '已保存（留空保持不变）' : ''"
             />
           </n-form-item>
-          <n-form-item label="SNI / 传输">
+          <n-form-item label="SNI / 传输" path="trojan_sni">
             <div class="flex gap-2 w-full">
               <n-input v-model:value="form.trojan_sni" placeholder="example.com" class="flex-1" />
               <n-select
@@ -114,10 +114,10 @@
         </template>
 
         <template v-else>
-          <n-form-item label="UUID">
+          <n-form-item label="UUID" path="uuid">
             <n-input v-model:value="form.uuid" class="mono" />
           </n-form-item>
-          <n-form-item label="传输 / Path">
+          <n-form-item label="传输 / Path" path="path">
             <div class="flex gap-2 w-full">
               <n-select
                 v-model:value="form.network"
@@ -127,7 +127,7 @@
               <n-input v-model:value="form.path" placeholder="/path" />
             </div>
           </n-form-item>
-          <n-form-item label="TLS / SNI">
+          <n-form-item label="TLS / SNI" path="tls_server_name">
             <div class="flex items-center gap-2 w-full">
               <n-switch v-model:value="form.tls" />
               <n-input v-model:value="form.tls_server_name" placeholder="TLS SNI" class="flex-1" />
@@ -149,13 +149,17 @@
     </n-modal>
 
     <n-modal v-model:show="showImportModal" preset="card" title="导入代理分享链接" class="w-[520px]">
+      <n-form ref="importFormRef" :model="importForm" :rules="importRules">
+        <n-form-item path="shareLink" :show-label="false">
+          <n-input
+            v-model:value="importForm.shareLink"
+            type="textarea"
+            :rows="4"
+            placeholder="粘贴 vless://, vmess:// 或 trojan:// 链接"
+          />
+        </n-form-item>
+      </n-form>
       <div class="space-y-3">
-        <n-input
-          v-model:value="shareLink"
-          type="textarea"
-          :rows="4"
-          placeholder="粘贴 vless://, vmess:// 或 trojan:// 链接"
-        />
         <div class="flex justify-end gap-2">
           <n-button @click="showImportModal = false">取消</n-button>
           <n-button type="primary" :loading="saving" @click="importLink">解析并导入</n-button>
@@ -167,9 +171,10 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { desktopApi, formatError } from '@/api/client'
 import type { OutboundDTO, OutboundType } from '@/api/types'
+import { isCIDR, isDomain, isHost, isPort, isUUID, isWGKey } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -182,7 +187,7 @@ const testingId = ref('')
 const showModal = ref(false)
 const showImportModal = ref(false)
 const editingId = ref('')
-const shareLink = ref('')
+const importForm = reactive({ shareLink: '' })
 const wgRawConf = ref('')
 
 const flags = reactive({
@@ -215,6 +220,141 @@ const form = reactive({
   tls_server_name: '',
   remark: ''
 })
+
+const formRef = ref<FormInst | null>(null)
+const importFormRef = ref<FormInst | null>(null)
+
+const optionalWGKey = {
+  validator: (_rule: unknown, value: unknown) => {
+    const v = String(value || '').trim()
+    if (!v) return true
+    return isWGKey(v) || new Error('WireGuard 密钥应为 44 字符 base64（以 = 结尾）')
+  },
+  trigger: ['blur', 'input']
+}
+
+const rules: FormRules = {
+  tag: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return /^[A-Za-z0-9_-]+$/.test(v) || new Error('Tag 只能包含字母、数字、下划线与连字符')
+    },
+    trigger: ['blur', 'input']
+  },
+  type: [{ required: true, message: '请选择协议类型', trigger: ['blur', 'change'] }],
+  server: [
+    {
+      validator: (_rule, value) => {
+        const v = String(value || '').trim()
+        if (!v) return new Error('请填写服务器地址')
+        return isHost(v) || new Error('服务器地址须为 IP 或域名')
+      },
+      trigger: ['blur', 'input']
+    },
+    {
+      // 与 server 同一个 form-item 内校验端口
+      validator: () => {
+        return isPort(form.port, 1, 65535) || new Error('端口需为 1-65535 的整数')
+      },
+      trigger: ['blur', 'change']
+    }
+  ],
+  wg_secret_key: {
+    validator: (_rule, value) => {
+      if (form.type !== 'wireguard') return true
+      const v = String(value || '').trim()
+      if (!v) {
+        if (!editingId.value && !flags.has_wg_secret_key) return new Error('请粘贴、导入或生成 WireGuard 私钥')
+        return true
+      }
+      return isWGKey(v) || new Error('WireGuard 私钥应为 44 字符 base64（以 = 结尾）')
+    },
+    trigger: ['blur', 'input']
+  },
+  wg_public_key: optionalWGKey,
+  wg_local_ipv4: {
+    validator: (_rule, value) => {
+      if (form.type !== 'wireguard') return true
+      const v = String(value || '').trim()
+      if (!v) return true
+      if (!isCIDR(v)) return new Error('本地 IPv4 格式不正确，如 172.16.0.2/32')
+      const v6 = form.wg_local_ipv6.trim()
+      if (v6 && !isCIDR(v6)) return new Error('本地 IPv6 格式不正确，如 fd00::2/128')
+      return true
+    },
+    trigger: ['blur', 'input']
+  },
+  wg_mtu: {
+    validator: (_rule, value) => {
+      if (form.type !== 'wireguard') return true
+      return isPort(value, 576, 1500) || new Error('MTU 需为 576-1500 的整数')
+    },
+    trigger: ['blur', 'change']
+  },
+  trojan_password: {
+    validator: (_rule, value) => {
+      if (form.type !== 'trojan') return true
+      const v = String(value || '').trim()
+      if (!v && !editingId.value && !flags.has_trojan_password) return new Error('请填写 Trojan 密码')
+      return true
+    },
+    trigger: ['blur', 'input']
+  },
+  trojan_sni: {
+    validator: (_rule, value) => {
+      if (form.type !== 'trojan') return true
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isDomain(v) || new Error('SNI 格式不正确，须为域名')
+    },
+    trigger: ['blur', 'input']
+  },
+  uuid: {
+    validator: (_rule, value) => {
+      if (form.type !== 'vless' && form.type !== 'vmess') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写 UUID')
+      return isUUID(v) || new Error('UUID 格式不正确')
+    },
+    trigger: ['blur', 'input']
+  },
+  path: {
+    validator: (_rule, value) => {
+      if (form.type !== 'vless' && form.type !== 'vmess') return true
+      if (form.network === 'grpc') return true
+      const v = String(value || '').trim()
+      if (!v) return true
+      return v.startsWith('/') || new Error('Path 须以 / 开头')
+    },
+    trigger: ['blur', 'input']
+  },
+  tls_server_name: {
+    validator: (_rule, value) => {
+      if (form.type !== 'vless' && form.type !== 'vmess') return true
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isDomain(v) || new Error('TLS SNI 格式不正确，须为域名')
+    },
+    trigger: ['blur', 'input']
+  }
+}
+
+const importRules: FormRules = {
+  shareLink: [
+    { required: true, message: '请粘贴分享链接', trigger: ['blur', 'input'] },
+    {
+      validator: (_rule, value) => {
+        const v = String(value || '').trim()
+        return (
+          v.startsWith('vless://') || v.startsWith('vmess://') || v.startsWith('trojan://') ||
+          new Error('仅支持 vless://、vmess:// 或 trojan:// 分享链接')
+        )
+      },
+      trigger: ['blur', 'input']
+    }
+  ]
+}
 
 const columns: DataTableColumns<OutboundDTO> = [
   { title: '标签', key: 'tag', width: 160 },
@@ -333,6 +473,11 @@ async function genWGKeys() {
 }
 
 async function save() {
+  try {
+    await formRef.value?.validate()
+  } catch {
+    return
+  }
   saving.value = true
   try {
     if (editingId.value) {
@@ -351,11 +496,16 @@ async function save() {
 }
 
 async function importLink() {
+  try {
+    await importFormRef.value?.validate()
+  } catch {
+    return
+  }
   saving.value = true
   try {
-    await desktopApi.importOutbound(shareLink.value)
+    await desktopApi.importOutbound(importForm.shareLink)
     showImportModal.value = false
-    shareLink.value = ''
+    importForm.shareLink = ''
     message.success('导入成功')
     await load()
   } catch (err) {

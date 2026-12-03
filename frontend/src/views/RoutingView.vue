@@ -63,21 +63,21 @@
     <n-data-table :columns="columns" :data="sortedRules" :loading="loading" size="small" />
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑路由规则' : '新增路由规则'" class="w-[680px]">
-      <n-form label-placement="left" label-width="115" size="small">
-        <n-form-item label="规则名称" required>
+      <n-form ref="formRef" :model="form" :rules="formRules" label-placement="left" label-width="115" size="small">
+        <n-form-item label="规则名称" path="name" required>
           <n-input v-model:value="form.name" placeholder="例如：国内网站直连" />
         </n-form-item>
 
         <div class="grid grid-cols-2 gap-3">
-          <n-form-item label="匹配类型" required>
+          <n-form-item label="匹配类型" path="type" required>
             <n-select v-model:value="form.type" :options="ruleTypeOptions" />
           </n-form-item>
-          <n-form-item label="优先级">
+          <n-form-item label="优先级" path="priority">
             <n-input-number v-model:value="form.priority" :min="1" :max="9999" class="w-full" />
           </n-form-item>
         </div>
 
-        <n-form-item v-if="form.type === 'inbound'" label="来源入站标签" required>
+        <n-form-item v-if="form.type === 'inbound'" label="来源入站标签" path="inbound_tag" required>
           <n-select
             v-model:value="form.inbound_tag"
             :options="inboundOptions"
@@ -88,7 +88,7 @@
           />
         </n-form-item>
 
-        <n-form-item v-else-if="form.type === 'domain'" label="匹配域名" required>
+        <n-form-item v-else-if="form.type === 'domain'" label="匹配域名" path="domains" required>
           <div class="w-full space-y-1">
             <n-input
               v-model:value="form.domains"
@@ -100,7 +100,7 @@
           </div>
         </n-form-item>
 
-        <n-form-item v-else-if="form.type === 'ip'" label="匹配 IP / CIDR" required>
+        <n-form-item v-else-if="form.type === 'ip'" label="匹配 IP / CIDR" path="ips" required>
           <div class="w-full space-y-1">
             <n-input
               v-model:value="form.ips"
@@ -113,7 +113,7 @@
         </n-form-item>
 
         <template v-else-if="form.type === 'geosite'">
-          <n-form-item label="GeoSite 标签" required>
+          <n-form-item label="GeoSite 标签" path="geosite_tags" required>
             <div class="w-full space-y-2">
               <n-input
                 v-model:value="form.geosite_tags"
@@ -154,7 +154,7 @@
         </template>
 
         <template v-else-if="form.type === 'geoip'">
-          <n-form-item label="GeoIP 代码" required>
+          <n-form-item label="GeoIP 代码" path="geoip_codes" required>
             <div class="w-full space-y-2">
               <n-input v-model:value="form.geoip_codes" placeholder="逗号分隔，如: cn,private,us" />
               <div class="p-2.5 rounded surface-code border border-subtle space-y-2">
@@ -188,7 +188,7 @@
           </n-form-item>
         </template>
 
-        <n-form-item v-else-if="form.type === 'protocol'" label="应用层协议" required>
+        <n-form-item v-else-if="form.type === 'protocol'" label="应用层协议" path="protocols" required>
           <div class="w-full space-y-2">
             <n-input v-model:value="form.protocols" placeholder="逗号分隔，如: bittorrent,http,tls" />
             <div class="flex flex-wrap gap-1.5">
@@ -207,7 +207,7 @@
           </div>
         </n-form-item>
 
-        <n-form-item label="目标出站 Tag" required>
+        <n-form-item label="目标出站 Tag" path="outbound_tag" required>
           <n-select
             v-model:value="form.outbound_tag"
             :options="outboundOptions"
@@ -238,9 +238,10 @@
 
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { desktopApi, formatError } from '@/api/client'
 import type { GeoDataInfo, InboundDTO, OutboundDTO, RoutingRuleDTO, RuleType } from '@/api/types'
+import { firstInvalidCSVItem, isCIDR, isDomain, isIP, isPort } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -312,6 +313,91 @@ const form = reactive({
   enabled: true,
   remark: ''
 })
+
+const formRef = ref<FormInst | null>(null)
+
+// 按匹配类型只校验当前类型对应的条件字段，其余类型字段不校验
+const formRules: FormRules = {
+  name: [{ required: true, message: '请填写规则名称', trigger: ['blur', 'input'] }],
+  type: [{ required: true, message: '请选择匹配类型', trigger: ['blur', 'change'] }],
+  priority: {
+    validator: (_rule, value) => {
+      return isPort(value, 1, 9999) || new Error('优先级需为 1-9999 的整数')
+    },
+    trigger: ['blur', 'change']
+  },
+  inbound_tag: {
+    validator: (_rule, value) => {
+      if (form.type !== 'inbound') return true
+      return !!String(value || '').trim() || new Error('请填写来源入站标签')
+    },
+    trigger: ['blur', 'input']
+  },
+  domains: {
+    validator: (_rule, value) => {
+      if (form.type !== 'domain') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写匹配域名')
+      const bad = firstInvalidCSVItem(v, (item) => {
+        const m = item.match(/^(domain|full|keyword|regexp):(.*)$/)
+        if (!m) return isDomain(item)
+        if (m[1] === 'domain' || m[1] === 'full') return isDomain(m[2])
+        if (m[1] === 'keyword') return m[2].length > 0
+        try {
+          // regexp: 须为合法正则
+          new RegExp(m[2])
+          return m[2].length > 0
+        } catch {
+          return false
+        }
+      })
+      return bad === null || new Error(`域名项「${bad}」格式不正确`)
+    },
+    trigger: ['blur', 'input']
+  },
+  ips: {
+    validator: (_rule, value) => {
+      if (form.type !== 'ip') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写匹配 IP / CIDR')
+      const bad = firstInvalidCSVItem(v, (item) => isIP(item) || isCIDR(item))
+      return bad === null || new Error(`IP 项「${bad}」格式不正确，须为单 IP 或 CIDR`)
+    },
+    trigger: ['blur', 'input']
+  },
+  geosite_tags: {
+    validator: (_rule, value) => {
+      if (form.type !== 'geosite') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写 GeoSite 标签')
+      const bad = firstInvalidCSVItem(v, (item) => /^[A-Za-z0-9][A-Za-z0-9_!.\-]*$/.test(item))
+      return bad === null || new Error(`GeoSite 标签「${bad}」格式不正确`)
+    },
+    trigger: ['blur', 'input']
+  },
+  geoip_codes: {
+    validator: (_rule, value) => {
+      if (form.type !== 'geoip') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写 GeoIP 代码')
+      const bad = firstInvalidCSVItem(v, (item) => /^[a-z0-9_-]+$/.test(item))
+      return bad === null || new Error(`GeoIP 代码「${bad}」格式不正确，须为小写字母/数字/下划线/连字符`)
+    },
+    trigger: ['blur', 'input']
+  },
+  protocols: {
+    validator: (_rule, value) => {
+      if (form.type !== 'protocol') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写应用层协议')
+      const known = ['bittorrent', 'http', 'tls', 'quic']
+      const bad = firstInvalidCSVItem(v, (item) => known.includes(item.toLowerCase()))
+      return bad === null || new Error(`协议「${bad}」不受支持，仅支持 ${known.join(' / ')}`)
+    },
+    trigger: ['blur', 'input']
+  },
+  outbound_tag: [{ required: true, message: '请填写目标出站 Tag', trigger: ['blur', 'input'] }]
+}
 
 const sortedRules = computed(() =>
   [...rules.value].sort((a, b) => a.priority - b.priority)
@@ -534,8 +620,9 @@ function openEdit(r: RoutingRuleDTO) {
 }
 
 async function save() {
-  if (!form.name.trim() || !form.outbound_tag.trim()) {
-    message.warning('请填写规则名称与目标出站')
+  try {
+    await formRef.value?.validate()
+  } catch {
     return
   }
   saving.value = true

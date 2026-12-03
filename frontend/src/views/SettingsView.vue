@@ -20,31 +20,31 @@
       <n-tab-pane name="basic" tab="基础参数与策略">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-2">
           <n-card title="系统核心参数" size="small">
-            <n-form label-placement="left" label-width="140" size="small">
-              <n-form-item label="面板显示名称">
+            <n-form ref="basicFormRef" :model="form" :rules="basicRules" label-placement="left" label-width="140" size="small">
+              <n-form-item label="面板显示名称" path="panel_title">
                 <n-input v-model:value="form.panel_title" placeholder="Xray Panel" />
               </n-form-item>
-              <n-form-item label="公网出口地址">
+              <n-form-item label="公网出口地址" path="server_public_host">
                 <n-input
                   v-model:value="form.server_public_host"
                   class="mono"
                   placeholder="服务器公网 IP 或默认域名（用于订阅与 WG Endpoint）"
                 />
               </n-form-item>
-              <n-form-item label="订阅域名 (Sub)">
+              <n-form-item label="订阅域名 (Sub)" path="sub_domain">
                 <n-input v-model:value="form.sub_domain" class="mono" placeholder="sub.example.com（可留空回落公网地址）" />
               </n-form-item>
-              <n-form-item label="订阅路径前缀">
+              <n-form-item label="订阅路径前缀" path="sub_path">
                 <n-input v-model:value="form.sub_path" class="mono" placeholder="/d（保存后动态热生效）" />
               </n-form-item>
-              <n-form-item label="API 直连域名">
+              <n-form-item label="API 直连域名" path="api_domain">
                 <n-input v-model:value="form.api_domain" class="mono" placeholder="api.example.com（用于 HTTPS / CDN 直连控制面）" />
               </n-form-item>
               <div class="grid grid-cols-2 gap-3">
                 <n-form-item label="默认用户流量 (GB)">
                   <n-input-number v-model:value="defaultLimitGB" :min="0" class="w-full" placeholder="0 = 无限" />
                 </n-form-item>
-                <n-form-item label="默认有效天数">
+                <n-form-item label="默认有效天数" path="default_expire_days">
                   <n-input-number v-model:value="form.default_expire_days" :min="0" class="w-full" placeholder="0 = 永不过期" />
                 </n-form-item>
               </div>
@@ -542,14 +542,16 @@
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <n-form-item label="测速域名">
-                  <n-input v-model:value="speedtestForm.domain" placeholder="jp-speed.example.com" />
-                </n-form-item>
-                <n-form-item label="Subpath（可改，避免地址被猜到刷流量）">
-                  <n-input v-model:value="speedtestForm.sub_path" placeholder="/speedtest" />
-                </n-form-item>
-              </div>
+              <n-form ref="speedtestFormRef" :model="speedtestForm" :rules="speedtestRules">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <n-form-item label="测速域名" path="domain">
+                    <n-input v-model:value="speedtestForm.domain" placeholder="jp-speed.example.com" />
+                  </n-form-item>
+                  <n-form-item label="Subpath（可改，避免地址被猜到刷流量）" path="sub_path">
+                    <n-input v-model:value="speedtestForm.sub_path" placeholder="/speedtest" />
+                  </n-form-item>
+                </div>
+              </n-form>
               <div class="flex gap-2">
                 <n-button size="small" type="primary" secondary :disabled="!conn.status.connected" :loading="savingSpeedtest" @click="saveSpeedtest">
                   保存域名与 Subpath
@@ -573,9 +575,10 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { useMessage } from 'naive-ui'
+import { useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
 import type { CFTunnelStatus, DirectDomainStrategy, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
+import { isDomain, isHost } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 import { useThemeStore } from '@/stores/theme'
 
@@ -638,6 +641,69 @@ const form = reactive({
   default_expire_days: 30
 })
 
+const basicFormRef = ref<FormInst | null>(null)
+const speedtestFormRef = ref<FormInst | null>(null)
+
+const optionalDomain = (message: string) => ({
+  validator: (_rule: unknown, value: unknown) => {
+    const v = String(value || '').trim()
+    if (!v) return true
+    return isDomain(v) || new Error(message)
+  },
+  trigger: ['blur', 'input']
+})
+
+const basicRules: FormRules = {
+  panel_title: [{ required: true, message: '请填写面板显示名称', trigger: ['blur', 'input'] }],
+  server_public_host: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isHost(v) || new Error('公网出口地址须为 IP 或域名')
+    },
+    trigger: ['blur', 'input']
+  },
+  sub_domain: optionalDomain('订阅域名格式不正确'),
+  sub_path: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return v.startsWith('/') || new Error('订阅路径前缀须以 / 开头')
+    },
+    trigger: ['blur', 'input']
+  },
+  api_domain: optionalDomain('API 直连域名格式不正确'),
+  default_expire_days: {
+    validator: (_rule, value) => {
+      const n = Number(value)
+      return (Number.isInteger(n) && n >= 0) || new Error('默认有效天数需为不小于 0 的整数（0 表示永不过期）')
+    },
+    trigger: ['blur', 'change']
+  }
+}
+
+const speedtestRules: FormRules = {
+  domain: [
+    { required: true, message: '请填写测速域名', trigger: ['blur', 'input'] },
+    {
+      validator: (_rule, value) => {
+        return isDomain(String(value || '')) || new Error('测速域名格式不正确')
+      },
+      trigger: ['blur', 'input']
+    }
+  ],
+  sub_path: [
+    { required: true, message: '请填写 Subpath', trigger: ['blur', 'input'] },
+    {
+      validator: (_rule, value) => {
+        const v = String(value || '').trim()
+        return v.startsWith('/') || new Error('Subpath 须以 / 开头')
+      },
+      trigger: ['blur', 'input']
+    }
+  ]
+}
+
 async function load() {
   if (!conn.status.connected) return
   loading.value = true
@@ -682,6 +748,11 @@ async function load() {
 }
 
 async function save() {
+  try {
+    await basicFormRef.value?.validate()
+  } catch {
+    return
+  }
   saving.value = true
   try {
     const updated = await desktopApi.updateSettings({
@@ -915,6 +986,11 @@ async function refreshSpeedtest() {
 }
 
 async function saveSpeedtest() {
+  try {
+    await speedtestFormRef.value?.validate()
+  } catch {
+    return
+  }
   savingSpeedtest.value = true
   try {
     speedtestStatus.value = await desktopApi.updateSpeedtest({

@@ -13,8 +13,8 @@
     <n-data-table :columns="columns" :data="inbounds" :loading="loading" size="small" />
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑入站' : '新增入站'" class="w-[620px]">
-      <n-form label-placement="left" label-width="120" size="small">
-        <n-form-item label="标签 (Tag)">
+      <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="120" size="small">
+        <n-form-item label="标签 (Tag)" path="tag">
           <n-input v-model:value="form.tag" placeholder="留空自动生成" />
         </n-form-item>
         <n-form-item label="协议">
@@ -33,7 +33,7 @@
             <n-switch v-model:value="form.use_uds" />
             <span class="text-xs text-muted ml-2">{{ form.use_uds ? 'UDS 内存套接字 (推荐)' : 'TCP 本地端口' }}</span>
           </n-form-item>
-          <n-form-item v-if="!form.use_uds" label="TCP 端口">
+          <n-form-item v-if="!form.use_uds" label="TCP 端口" path="port">
             <div class="flex gap-2 w-full">
               <n-input-number v-model:value="form.port" :min="0" :max="65535" class="flex-1" placeholder="0 自动生成" />
               <n-button size="small" @click="form.port = Math.floor(Math.random() * 50000) + 10000">随机</n-button>
@@ -49,25 +49,25 @@
               ]"
             />
           </n-form-item>
-          <n-form-item v-if="form.transport !== 'grpc'" label="路径">
+          <n-form-item v-if="form.transport !== 'grpc'" label="路径" path="path">
             <div class="flex gap-2 w-full">
               <n-input v-model:value="form.path" placeholder="留空自动生成随机路径" />
               <n-button size="small" @click="randomPath">随机</n-button>
             </div>
           </n-form-item>
-          <n-form-item v-if="form.transport !== 'grpc'" label="Host (可选)">
+          <n-form-item v-if="form.transport !== 'grpc'" label="Host (可选)" path="host">
             <n-input v-model:value="form.host" />
           </n-form-item>
-          <n-form-item v-if="form.transport === 'grpc'" label="gRPC ServiceName">
+          <n-form-item v-if="form.transport === 'grpc'" label="gRPC ServiceName" path="service_name">
             <n-input v-model:value="form.service_name" placeholder="grpc-service" />
           </n-form-item>
           <n-form-item label="关联域名 (Nginx)">
             <n-select v-model:value="form.domain_id" :options="domainOptions" clearable placeholder="无（免 Nginx / 隧道模式）" />
           </n-form-item>
-          <n-form-item v-if="!form.domain_id" label="自定义 SNI">
+          <n-form-item v-if="!form.domain_id" label="自定义 SNI" path="custom_sni">
             <n-input v-model:value="form.custom_sni" placeholder="纯隧道模式（如 CF Tunnel）填写实际域名" />
           </n-form-item>
-          <n-form-item label="连接目标域名">
+          <n-form-item label="连接目标域名" path="connect_domain">
             <n-input v-model:value="form.connect_domain" placeholder="可选，CDN 优选域名" />
           </n-form-item>
           <n-form-item label="排除出订阅">
@@ -76,16 +76,16 @@
         </template>
 
         <template v-else>
-          <n-form-item label="UDP 监听端口">
+          <n-form-item label="UDP 监听端口" path="port">
             <div class="flex gap-2 w-full">
               <n-input-number v-model:value="form.port" :min="0" :max="65535" class="flex-1" />
               <n-button size="small" @click="form.port = Math.floor(Math.random() * 10000) + 51820">随机</n-button>
             </div>
           </n-form-item>
-          <n-form-item label="本端虚拟 IP">
+          <n-form-item label="本端虚拟 IP" path="wg_local_ip">
             <n-input v-model:value="form.wg_local_ip" placeholder="10.0.0.1/32" />
           </n-form-item>
-          <n-form-item label="私钥 (SecretKey)" :required="!editingId">
+          <n-form-item label="私钥 (SecretKey)" path="wg_secret_key" :required="!editingId">
             <div class="flex gap-2 w-full">
               <n-input
                 v-model:value="form.wg_secret_key"
@@ -96,13 +96,13 @@
               <n-button size="small" @click="genWGKeys">生成密钥对</n-button>
             </div>
           </n-form-item>
-          <n-form-item label="公钥 (PublicKey)">
+          <n-form-item label="公钥 (PublicKey)" path="wg_public_key">
             <n-input v-model:value="form.wg_public_key" class="mono" />
           </n-form-item>
-          <n-form-item label="对端公钥 (可选)">
+          <n-form-item label="对端公钥 (可选)" path="wg_peer_pub_key">
             <n-input v-model:value="form.wg_peer_pub_key" class="mono" />
           </n-form-item>
-          <n-form-item label="MTU">
+          <n-form-item label="MTU" path="wg_mtu">
             <n-input-number v-model:value="form.wg_mtu" :min="576" :max="1500" class="w-full" />
           </n-form-item>
         </template>
@@ -136,7 +136,7 @@
 
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type {
   DomainDTO,
@@ -145,6 +145,7 @@ import type {
   InboundTransport,
   InboundWGClientConfigResponse
 } from '@/api/types'
+import { isCIDR, isDomain, isPort, isWGKey } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -185,6 +186,100 @@ const form = reactive({
 const domainOptions = computed(() =>
   domains.value.map((d) => ({ label: d.domain, value: d.id }))
 )
+
+const formRef = ref<FormInst | null>(null)
+
+const optionalDomain = (message: string) => ({
+  validator: (_rule: unknown, value: unknown) => {
+    const v = String(value || '').trim()
+    if (!v) return true
+    return isDomain(v) || new Error(message)
+  },
+  trigger: ['blur', 'input']
+})
+
+const optionalWGKey = {
+  validator: (_rule: unknown, value: unknown) => {
+    const v = String(value || '').trim()
+    if (!v) return true
+    return isWGKey(v) || new Error('WireGuard 密钥应为 44 字符 base64（以 = 结尾）')
+  },
+  trigger: ['blur', 'input']
+}
+
+const rules: FormRules = {
+  tag: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return /^[A-Za-z0-9_-]+$/.test(v) || new Error('Tag 只能包含字母、数字、下划线与连字符')
+    },
+    trigger: ['blur', 'input']
+  },
+  port: {
+    validator: (_rule, value) => {
+      // UDS 模式不监听 TCP 端口，不校验
+      if (form.protocol !== 'wireguard' && form.use_uds) return true
+      const n = Number(value)
+      if (form.protocol === 'wireguard') {
+        return isPort(n, 1, 65535) || new Error('WireGuard UDP 监听端口需为 1-65535 的整数')
+      }
+      // 非 WG 的 TCP 端口：0 表示自动生成
+      return isPort(n, 0, 65535) || new Error('TCP 端口需为 0-65535 的整数（0 表示自动生成）')
+    },
+    trigger: ['blur', 'change']
+  },
+  path: {
+    validator: (_rule, value) => {
+      if (form.protocol === 'wireguard' || form.transport === 'grpc') return true
+      const v = String(value || '').trim()
+      if (!v) return true
+      return v.startsWith('/') || new Error('路径须以 / 开头')
+    },
+    trigger: ['blur', 'input']
+  },
+  host: optionalDomain('Host 格式不正确，须为域名'),
+  service_name: {
+    validator: (_rule, value) => {
+      if (form.protocol === 'wireguard' || form.transport !== 'grpc') return true
+      return !!String(value || '').trim() || new Error('gRPC 传输须填写 ServiceName')
+    },
+    trigger: ['blur', 'input']
+  },
+  custom_sni: optionalDomain('SNI 格式不正确，须为域名'),
+  connect_domain: optionalDomain('连接目标域名格式不正确，须为域名'),
+  wg_local_ip: {
+    validator: (_rule, value) => {
+      if (form.protocol !== 'wireguard') return true
+      const v = String(value || '').trim()
+      if (!v) return new Error('请填写本端虚拟 IP（如 10.0.0.1/32）')
+      return isCIDR(v) || new Error('本端虚拟 IP 格式不正确，如 10.0.0.1/32')
+    },
+    trigger: ['blur', 'input']
+  },
+  wg_secret_key: {
+    validator: (_rule, value) => {
+      if (form.protocol !== 'wireguard') return true
+      const v = String(value || '').trim()
+      if (!v) {
+        // 新建且服务端无已保存私钥时必填；编辑且已有私钥时留空表示保持不变
+        if (!editingId.value && !hasExistingWGSecret.value) return new Error('请生成或填写 WireGuard 私钥')
+        return true
+      }
+      return isWGKey(v) || new Error('WireGuard 私钥应为 44 字符 base64（以 = 结尾）')
+    },
+    trigger: ['blur', 'input']
+  },
+  wg_public_key: optionalWGKey,
+  wg_peer_pub_key: optionalWGKey,
+  wg_mtu: {
+    validator: (_rule, value) => {
+      if (form.protocol !== 'wireguard') return true
+      return isPort(value, 576, 1500) || new Error('MTU 需为 576-1500 的整数')
+    },
+    trigger: ['blur', 'change']
+  }
+}
 
 const columns: DataTableColumns<InboundDTO> = [
   { title: '标签', key: 'tag', width: 150 },
@@ -312,6 +407,11 @@ async function genWGKeys() {
 }
 
 async function save() {
+  try {
+    await formRef.value?.validate()
+  } catch {
+    return
+  }
   saving.value = true
   try {
     const payload = {

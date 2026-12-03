@@ -28,14 +28,14 @@
     <n-data-table :columns="columns" :data="users" :loading="loading" size="small" />
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑用户' : '新增用户'" class="w-[540px]">
-      <n-form label-placement="left" label-width="110" size="small">
-        <n-form-item label="用户名" required>
+      <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="110" size="small">
+        <n-form-item label="用户名" path="name" required>
           <n-input v-model:value="form.name" placeholder="用于识别及订阅文件名" />
         </n-form-item>
-        <n-form-item label="邮箱">
+        <n-form-item label="邮箱" path="email">
           <n-input v-model:value="form.email" placeholder="可选" />
         </n-form-item>
-        <n-form-item label="UUID">
+        <n-form-item label="UUID" path="uuid">
           <div class="flex gap-2 w-full">
             <n-input v-model:value="form.uuid" placeholder="留空自动生成 UUIDv4" class="mono" />
             <n-button size="small" @click="randomUUID">随机</n-button>
@@ -53,7 +53,7 @@
             placeholder="留空永久有效"
           />
         </n-form-item>
-        <n-form-item label="WG 公钥 (可选)">
+        <n-form-item label="WG 公钥 (可选)" path="wg_pub_key">
           <n-input v-model:value="form.wg_pub_key" class="mono" placeholder="用于 WireGuard 入站多客户端" />
         </n-form-item>
         <n-form-item label="备注">
@@ -92,10 +92,11 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import QRCode from 'qrcode'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
 import type { UserDTO } from '@/api/types'
+import { isUUID, isWGKey } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const router = useRouter()
@@ -119,6 +120,37 @@ const form = reactive({
   wg_pub_key: '',
   enabled: true
 })
+
+const formRef = ref<FormInst | null>(null)
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const rules: FormRules = {
+  name: [{ required: true, message: '请填写用户名', trigger: ['blur', 'input'] }],
+  email: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return emailPattern.test(v) || new Error('邮箱格式不正确')
+    },
+    trigger: ['blur', 'input']
+  },
+  uuid: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isUUID(v) || new Error('UUID 格式不正确，如 123e4567-e89b-12d3-a456-426614174000')
+    },
+    trigger: ['blur', 'input']
+  },
+  wg_pub_key: {
+    validator: (_rule, value) => {
+      const v = String(value || '').trim()
+      if (!v) return true
+      return isWGKey(v) || new Error('WireGuard 公钥应为 44 字符 base64（以 = 结尾）')
+    },
+    trigger: ['blur', 'input']
+  }
+}
 
 const showQRModal = ref(false)
 const qrUser = ref<UserDTO | null>(null)
@@ -218,6 +250,11 @@ function openEdit(u: UserDTO) {
 }
 
 async function save() {
+  try {
+    await formRef.value?.validate()
+  } catch {
+    return
+  }
   saving.value = true
   try {
     const bytes = Math.max(0, Math.round(limitGB.value || 0)) * 1024 * 1024 * 1024
