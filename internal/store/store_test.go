@@ -91,3 +91,56 @@ func TestProfileStoreSeparatesMetadataAndSecrets(t *testing.T) {
 		t.Fatalf("expected keyring secret to be deleted")
 	}
 }
+
+func TestProfileStoreSetActiveRejectsUnknownID(t *testing.T) {
+	ps := store.NewProfileStore(filepath.Join(t.TempDir(), "profiles.json"), store.NewMemoryVault())
+
+	saved, err := ps.Save(store.ServerProfile{
+		Name:    "Tokyo VPS",
+		Mode:    store.ModeDirect,
+		DirectURL: "http://127.0.0.1:8082",
+	}, &store.ProfileSecrets{APIToken: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 指向已删 / 从未存在过的 id 必须报错，且 active 保持不变。
+	if err := ps.SetActive(saved.ID); err != nil {
+		t.Fatalf("SetActive(existing): %v", err)
+	}
+	if err := ps.Delete(saved.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.SetActive(saved.ID); err == nil {
+		t.Fatalf("expected error activating deleted profile %q", saved.ID)
+	}
+	if err := ps.SetActive("never-existed"); err == nil {
+		t.Fatalf("expected error activating unknown profile")
+	}
+	if _, activeID, err := ps.List(); err != nil {
+		t.Fatal(err)
+	} else if activeID != "" {
+		t.Fatalf("active must stay empty after rejected SetActive, got %q", activeID)
+	}
+
+	// "" 仍可显式清空选择。
+	other, err := ps.Save(store.ServerProfile{
+		Name:    "Osaka VPS",
+		Mode:    store.ModeDirect,
+		DirectURL: "http://127.0.0.1:8083",
+	}, &store.ProfileSecrets{APIToken: "tok"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ps.SetActive(other.ID); err != nil {
+		t.Fatalf("SetActive(existing): %v", err)
+	}
+	if err := ps.SetActive(""); err != nil {
+		t.Fatalf("SetActive(\"\") must clear the selection: %v", err)
+	}
+	if _, activeID, err := ps.List(); err != nil {
+		t.Fatal(err)
+	} else if activeID != "" {
+		t.Fatalf("expected empty active after clear, got %q", activeID)
+	}
+}

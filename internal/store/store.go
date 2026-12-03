@@ -269,7 +269,11 @@ func (s *ProfileStore) Delete(id string) error {
 	return s.writeFileLocked(data)
 }
 
-// SetActive records the currently selected profile ID.
+// SetActive records the currently selected profile ID. The id must name an
+// existing profile ("" clears the selection); an unknown id is rejected so
+// the active pointer can never dangle at a deleted profile. Validation and
+// the write hold the same lock, so a concurrent Delete either fails the
+// validation or clears/reassigns the active id itself.
 func (s *ProfileStore) SetActive(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -277,6 +281,18 @@ func (s *ProfileStore) SetActive(id string) error {
 	data, err := s.readFileLocked()
 	if err != nil {
 		return err
+	}
+	if id != "" {
+		found := false
+		for _, p := range data.Profiles {
+			if p.ID == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("profile %q not found", id)
+		}
 	}
 	data.ActiveProfileID = id
 	return s.writeFileLocked(data)

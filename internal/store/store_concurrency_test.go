@@ -130,13 +130,10 @@ func TestProfileStoreConcurrentSetActiveAndDelete(t *testing.T) {
 
 	var wg sync.WaitGroup
 	// 一半 goroutine 反复切 active，另一半删 profile：结束时 List 必须
-	// 干净（5 条、无损坏），active 必须是写过的 id 之一（现 SetActive
-	// 不校验 id 是否存在，并发下可能指向刚被删的 profile——这是当前
-	// 契约，未在此改生产代码；见提交说明）。
-	allIDs := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		allIDs[id] = true
-	}
+	// 干净（5 条、无损坏），active 只能是 "" 或某个存活 profile。
+	// SetActive 校验 id 是否存在（与写盘持同一把锁），删 active 的
+	// Delete 也会清掉/重指它，所以并发下 active 不可能悬空指向已删
+	// profile；切到刚被删的 id 只会返回错误，不写盘。
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func(i int) {
@@ -162,8 +159,14 @@ func TestProfileStoreConcurrentSetActiveAndDelete(t *testing.T) {
 	if len(profiles) != 5 {
 		t.Fatalf("expected 5 profiles left, got %d", len(profiles))
 	}
-	if activeID != "" && !allIDs[activeID] {
-		t.Fatalf("active profile %q was never written (corrupt state)", activeID)
+	if activeID != "" {
+		survivors := make(map[string]bool, len(profiles))
+		for _, p := range profiles {
+			survivors[p.ID] = true
+		}
+		if !survivors[activeID] {
+			t.Fatalf("active profile %q is not a surviving profile (dangling state)", activeID)
+		}
 	}
 
 	// 确定性收尾（此时已无并发操作）：把 active 显式切到一个存活
