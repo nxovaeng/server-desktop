@@ -872,6 +872,15 @@ func (a *App) UpdateBackendViaSSH() (*session.BackendUpdateResult, error) {
 	return a.session.UpdateBackendViaSSH(ctx)
 }
 
+// DeployBackendViaSSH installs the backend API on a fresh host over SSH
+// (preflight + install.sh install from a GitHub Release). Install takes
+// minutes, so this binding allows a 15-minute window.
+func (a *App) DeployBackendViaSSH(profileID, version string, trustTOFU bool) (*session.BackendDeployResult, error) {
+	ctx, cancel := a.timeoutCtx(15 * time.Minute)
+	defer cancel()
+	return a.session.DeployBackendViaSSH(ctx, profileID, version, trustTOFU)
+}
+
 func (a *App) GetLogs(serviceName string, lines int) (apiclient.LogsResponse, error) {
 	c, err := a.client()
 	if err != nil {
