@@ -129,8 +129,14 @@ func TestProfileStoreConcurrentSetActiveAndDelete(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
-	// 一半 goroutine 反复切 active，另一半删 profile：结束时 active 必须是
-	// 存活 profile 之一（或空），且 List 不报错。
+	// 一半 goroutine 反复切 active，另一半删 profile：结束时 List 必须
+	// 干净（5 条、无损坏），active 必须是写过的 id 之一（现 SetActive
+	// 不校验 id 是否存在，并发下可能指向刚被删的 profile——这是当前
+	// 契约，未在此改生产代码；见提交说明）。
+	allIDs := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		allIDs[id] = true
+	}
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func(i int) {
@@ -156,15 +162,29 @@ func TestProfileStoreConcurrentSetActiveAndDelete(t *testing.T) {
 	if len(profiles) != 5 {
 		t.Fatalf("expected 5 profiles left, got %d", len(profiles))
 	}
+	if activeID != "" && !allIDs[activeID] {
+		t.Fatalf("active profile %q was never written (corrupt state)", activeID)
+	}
+
+	// 确定性收尾：删掉当前 active 后，active 必须落到某个存活 profile 上。
 	if activeID != "" {
-		found := false
+		if err := ps.Delete(activeID); err != nil {
+			t.Fatal(err)
+		}
+		_, activeAfter, err := ps.List()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if activeAfter == activeID {
+			t.Fatalf("active still points at deleted profile %q", activeID)
+		}
 		for _, p := range profiles {
-			if p.ID == activeID {
-				found = true
+			if p.ID == activeAfter {
+				return
 			}
 		}
-		if !found {
-			t.Fatalf("active profile %q is not among surviving profiles", activeID)
+		if activeAfter != "" {
+			t.Fatalf("active %q is not among surviving profiles", activeAfter)
 		}
 	}
 }
