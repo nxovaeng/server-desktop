@@ -98,6 +98,69 @@ func TestDoEnvelopeUnauthorizedMaps401(t *testing.T) {
 	}
 }
 
+func TestLastErrorTracksMostRecentCall(t *testing.T) {
+	calls := 0
+	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"success":false,"error":{"code":"UNAUTHORIZED","message":"token expired"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"success":true,"data":{"name":"ok"}}`))
+	})
+	defer srv.Close()
+
+	if got := c.LastError(); got != nil {
+		t.Fatalf("LastError before any call = %+v, want nil", got)
+	}
+	if _, err := doEnvelope[testPayload](context.Background(), c, http.MethodGet, "/api/v1/ping", nil); err == nil {
+		t.Fatal("first call must fail with 401")
+	}
+	last := c.LastError()
+	if last == nil || last.Code != ErrUnauthorized || last.HTTPStatus != http.StatusUnauthorized {
+		t.Fatalf("LastError after 401 = %+v, want UNAUTHORIZED/401", last)
+	}
+	// A later successful call clears the record: a stale 401 must never be
+	// reported for a different failure afterwards.
+	if _, err := doEnvelope[testPayload](context.Background(), c, http.MethodGet, "/api/v1/ping", nil); err != nil {
+		t.Fatalf("second call: %v", err)
+	}
+	if got := c.LastError(); got != nil {
+		t.Fatalf("LastError after success = %+v, want nil", got)
+	}
+}
+
+func TestLastErrorNonAPIErrorClearsRecord(t *testing.T) {
+	calls := 0
+	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "application/json")
+		if calls == 1 {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"success":false,"error":{"code":"UNAUTHORIZED","message":"token expired"}}`))
+			return
+		}
+		// Second call fails with a plain body: still an APIError, but with
+		// no code; the previous UNAUTHORIZED record must be replaced.
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`upstream exploded`))
+	})
+	defer srv.Close()
+
+	if _, err := doEnvelope[testPayload](context.Background(), c, http.MethodGet, "/api/v1/ping", nil); err == nil {
+		t.Fatal("first call must fail with 401")
+	}
+	if _, err := doEnvelope[testPayload](context.Background(), c, http.MethodGet, "/api/v1/ping", nil); err == nil {
+		t.Fatal("second call must fail with 500")
+	}
+	last := c.LastError()
+	if last == nil || last.Code != "" || last.HTTPStatus != http.StatusInternalServerError {
+		t.Fatalf("LastError after 500 = %+v, want empty code/500", last)
+	}
+}
+
 func TestDoEnvelopeNon200PlainBodyAsMessage(t *testing.T) {
 	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)

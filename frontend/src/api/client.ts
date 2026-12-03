@@ -135,6 +135,12 @@ export interface URLCheckResult {
   requires_https_warn: boolean
 }
 
+export interface APIErrorInfo {
+  code: string
+  http_status: number
+  message: string
+}
+
 interface WailsAppBinding {
   ListProfiles(): Promise<ProfileListResult>
   SaveProfile(profile: Partial<ServerProfile>, secrets: ProfileSecrets): Promise<ServerProfile>
@@ -142,6 +148,7 @@ interface WailsAppBinding {
   ConnectProfile(id: string, trustTOFU: boolean): Promise<ConnectionStatus>
   Disconnect(): Promise<void>
   GetConnectionStatus(): Promise<ConnectionStatus>
+  LastAPIError(): Promise<APIErrorInfo>
   TestLatency(): Promise<number>
   GenerateLocalWGKeys(): Promise<WGKeyPair>
   DeriveLocalWGPublicKey(privKey: string): Promise<string>
@@ -278,11 +285,16 @@ export function formatError(err: unknown): string {
 }
 
 // ---- 401 统一处理中心点 ----
-// Go 端 APIError 只以错误字符串形式经 Wails 桥返回前端，形如
-// "[UNAUTHORIZED] token expired (HTTP 401)"，因此 401 只能从文本识别。
-export function isUnauthorizedError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
-  return msg.includes('(HTTP 401)') || msg.includes('[UNAUTHORIZED]')
+// Go 端 APIError 的结构化 code 经 App.LastAPIError() 单独返回：Wails 桥只传
+// 错误字符串，文本匹配曾是唯一办法，现已改为按 code 判断。调用方在捕获
+// 绑定错误后应立即查询（下一次 API 调用会覆盖记录）。
+export async function isUnauthorizedError(): Promise<boolean> {
+  try {
+    const info = await getApp().LastAPIError()
+    return info?.code === 'UNAUTHORIZED'
+  } catch {
+    return false
+  }
 }
 
 type UnauthorizedHandler = () => void
@@ -304,7 +316,7 @@ function wrapApiCall(fn: AnyApiFn, key: string): AnyApiFn {
     try {
       return await fn(...args)
     } catch (err) {
-      if (isUnauthorizedError(err)) unauthorizedHandler?.()
+      if (await isUnauthorizedError()) unauthorizedHandler?.()
       throw err
     }
   }

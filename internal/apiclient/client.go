@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -36,6 +37,35 @@ type Client struct {
 	baseURL    string
 	token      string
 	httpClient *http.Client
+
+	// lastErr holds the structured error of the most recent API call that
+	// failed with a backend error envelope. Wails transports binding
+	// errors to the frontend as plain strings, so the structured code is
+	// exposed separately via LastError instead of being re-parsed from
+	// error text. Guarded by lastErrMu; cleared at the start of each call
+	// so a stale error is never reported for a later, different failure.
+	lastErrMu sync.Mutex
+	lastErr   *APIError
+}
+
+// setLastErr records (or clears, when err is nil) the most recent
+// structured API error.
+func (c *Client) setLastErr(err *APIError) {
+	c.lastErrMu.Lock()
+	defer c.lastErrMu.Unlock()
+	c.lastErr = err
+}
+
+// LastError returns a copy of the most recent structured API error, or nil
+// when the last call did not fail with a backend error envelope.
+func (c *Client) LastError() *APIError {
+	c.lastErrMu.Lock()
+	defer c.lastErrMu.Unlock()
+	if c.lastErr == nil {
+		return nil
+	}
+	cp := *c.lastErr
+	return &cp
 }
 
 // NewClient constructs a direct HTTP/HTTPS client or tunneled client when dialCtx != nil.
@@ -61,6 +91,13 @@ func NewClient(baseURL, token string, dialCtx DialContextFunc) *Client {
 
 func doEnvelope[T any](ctx context.Context, c *Client, method, path string, reqBody interface{}) (T, error) {
 	var zero T
+	c.setLastErr(nil)
+	// fail records the structured error before returning it, so the
+	// frontend can read the code without parsing error text.
+	fail := func(apiErr *APIError) (T, error) {
+		c.setLastErr(apiErr)
+		return zero, apiErr
+	}
 
 	var bodyReader io.Reader
 	if reqBody != nil {
@@ -96,17 +133,17 @@ func doEnvelope[T any](ctx context.Context, c *Client, method, path string, reqB
 	if resp.StatusCode >= 400 {
 		var errEnv ErrorResponse
 		if json.Unmarshal(respBytes, &errEnv) == nil && errEnv.Error.Code != "" {
-			return zero, &APIError{
+			return fail(&APIError{
 				HTTPStatus: resp.StatusCode,
 				Code:       errEnv.Error.Code,
 				Message:    errEnv.Error.Message,
 				Details:    errEnv.Error.Details,
-			}
+			})
 		}
-		return zero, &APIError{
+		return fail(&APIError{
 			HTTPStatus: resp.StatusCode,
 			Message:    strings.TrimSpace(string(respBytes)),
-		}
+		})
 	}
 
 	var env Envelope[T]
@@ -115,26 +152,27 @@ func doEnvelope[T any](ctx context.Context, c *Client, method, path string, reqB
 	}
 	if !env.Success {
 		if env.Error != nil {
-			return zero, &APIError{
+			return fail(&APIError{
 				HTTPStatus: resp.StatusCode,
 				Code:       env.Error.Code,
 				Message:    env.Error.Message,
 				Details:    env.Error.Details,
-			}
+			})
 		}
 		// A success:false envelope without error details must never be
 		// treated as a successful call returning the zero value.
-		return zero, &APIError{
+		return fail(&APIError{
 			HTTPStatus: resp.StatusCode,
 			Code:       ErrInternal,
 			Message:    "backend returned success:false without error details",
-		}
+		})
 	}
 	return env.Data, nil
 }
 
 // Health calls GET /api/v1/health (unauthenticated).
 func (c *Client) Health(ctx context.Context) (*HealthResponse, error) {
+	c.setLastErr(nil)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/health", nil)
 	if err != nil {
 		return nil, err
@@ -150,7 +188,9 @@ func (c *Client) Health(ctx context.Context) (*HealthResponse, error) {
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, &APIError{HTTPStatus: resp.StatusCode, Message: string(raw)}
+		apiErr := &APIError{HTTPStatus: resp.StatusCode, Message: string(raw)}
+		c.setLastErr(apiErr)
+		return nil, apiErr
 	}
 	var out HealthResponse
 	if err := json.Unmarshal(raw, &out); err != nil {

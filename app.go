@@ -58,6 +58,32 @@ func (a *App) client() (*apiclient.Client, error) {
 	return a.session.Client()
 }
 
+// APIErrorInfo is the structured form of the most recent backend error.
+// Wails transports binding errors to the frontend as plain strings, so the
+// structured code is exposed through LastAPIError instead of being
+// re-parsed from error text.
+type APIErrorInfo struct {
+	Code       string `json:"code"`
+	HTTPStatus int    `json:"http_status"`
+	Message    string `json:"message"`
+}
+
+// LastAPIError returns the structured error of the most recent failed API
+// call, or an empty struct when the last call did not fail with a backend
+// error envelope. The frontend reads this right after catching a binding
+// error to decide (by code, e.g. UNAUTHORIZED) how to react.
+func (a *App) LastAPIError() APIErrorInfo {
+	c, err := a.client()
+	if err != nil {
+		return APIErrorInfo{}
+	}
+	apiErr := c.LastError()
+	if apiErr == nil {
+		return APIErrorInfo{}
+	}
+	return APIErrorInfo{Code: string(apiErr.Code), HTTPStatus: apiErr.HTTPStatus, Message: apiErr.Message}
+}
+
 // ===== Profile & Session Bindings =====
 
 type ProfileListResult struct {
