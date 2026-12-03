@@ -3,6 +3,7 @@ import {
   desktopApi,
   formatError,
   setUnauthorizedHandler,
+  type BackendDeployResult,
   type ConnectionStatus,
   type ServerProfile
 } from '@/api/client'
@@ -35,6 +36,9 @@ export const useConnectionStore = defineStore('connection', {
       latency_ms: 0
     } as ConnectionStatus,
     tofuChallenge: null as TofuChallenge | null,
+    deploying: false,
+    deployTofuChallenge: null as TofuChallenge | null,
+    deployResult: null as BackendDeployResult | null,
     // 最近一次 401 失效提示；authErrorSeq 每次 +1，保证相同文案重复触发时 watch 也能感知
     authError: null as string | null,
     authErrorSeq: 0,
@@ -161,6 +165,55 @@ export const useConnectionStore = defineStore('connection', {
       } finally {
         this.connecting = false
       }
+    },
+
+    // 首次部署后端：经 SSH 在目标机跑 install.sh install。TOFU 挑战时
+    // 返回 null 并置 deployTofuChallenge，由调用方确认后重调（与 connect 同款）。
+    async deployBackend(
+      profileId: string,
+      version = 'latest',
+      trustTOFU = false
+    ): Promise<BackendDeployResult | null> {
+      this.deploying = true
+      this.deployResult = null
+      try {
+        const res = await desktopApi.deployBackendViaSSH(profileId, version, trustTOFU)
+        this.deployResult = res
+        if (res.status?.profile_id) {
+          this.status = res.status
+          this.activeProfileId = res.status.profile_id
+        }
+        this.deployTofuChallenge = null
+        if (res.status?.connected) {
+          await this.loadProfiles()
+        }
+        return res
+      } catch (err) {
+        const msg = formatError(err)
+        const match = msg.match(/unknown SSH host key for .* \(fingerprint: (SHA256:[^)]+)\)/)
+        if (match && !trustTOFU) {
+          const prof = this.profiles.find((p) => p.id === profileId)
+          this.deployTofuChallenge = {
+            profileId,
+            profileName: prof?.name || profileId,
+            fingerprint: match[1]
+          }
+          return null
+        }
+        throw err
+      } finally {
+        this.deploying = false
+      }
+    },
+
+    async confirmDeployTOFU(version = 'latest') {
+      if (!this.deployTofuChallenge) return null
+      const id = this.deployTofuChallenge.profileId
+      return this.deployBackend(id, version, true)
+    },
+
+    cancelDeployTOFU() {
+      this.deployTofuChallenge = null
     },
 
     async getGeoData(force = false): Promise<GeoDataInfo> {

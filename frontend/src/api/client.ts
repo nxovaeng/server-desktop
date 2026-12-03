@@ -129,6 +129,15 @@ export interface BackendUpdateResult {
   status: ConnectionStatus
 }
 
+export interface BackendDeployResult {
+  success: boolean
+  exit_code: number
+  output: string
+  error?: string
+  already_installed?: boolean
+  status: ConnectionStatus
+}
+
 export interface URLCheckResult {
   normalized_url: string
   is_plaintext_http: boolean
@@ -232,6 +241,7 @@ interface WailsAppBinding {
   UpdateSettings(req: UpdateSettingsRequest): Promise<SettingsDTO>
   RestartPanelAndReconnect(): Promise<ConnectionStatus>
   UpdateBackendViaSSH(): Promise<BackendUpdateResult>
+  DeployBackendViaSSH(profileId: string, version: string, trustTOFU: boolean): Promise<BackendDeployResult>
   GetLogs(serviceName: string, lines: number): Promise<LogsResponse>
   StartLogsStream(serviceName: string, lines: number): Promise<void>
   StopLogsStream(): Promise<void>
@@ -436,6 +446,8 @@ const rawDesktopApi = {
   updateSettings: (req: UpdateSettingsRequest) => getApp().UpdateSettings(req),
   restartPanelAndReconnect: () => getApp().RestartPanelAndReconnect(),
   updateBackendViaSSH: () => getApp().UpdateBackendViaSSH(),
+  deployBackendViaSSH: (profileId: string, version = 'latest', trustTOFU = false) =>
+    getApp().DeployBackendViaSSH(profileId, version, trustTOFU),
   getLogs: (serviceName: string, lines: number) => getApp().GetLogs(serviceName, lines),
   startLogsStream: (serviceName: string, lines: number) =>
     getApp().StartLogsStream(serviceName, lines),

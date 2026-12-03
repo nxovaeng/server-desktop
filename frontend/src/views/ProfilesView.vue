@@ -54,6 +54,16 @@
               >
                 连接
               </n-button>
+              <n-button
+                v-if="p.mode === 'ssh_tunnel' && !(conn.status.connected && conn.status.profile_id === p.id)"
+                size="small"
+                secondary
+                :disabled="conn.status.connected || (conn.deploying && deployProfileId === p.id)"
+                :loading="conn.deploying && deployProfileId === p.id"
+                @click="openDeploy(p)"
+              >
+                部署后端
+              </n-button>
               <n-button size="small" secondary @click="openEdit(p)">编辑</n-button>
               <n-popconfirm @positive-click="removeNode(p.id)">
                 <template #trigger>
@@ -172,11 +182,64 @@
         </div>
       </template>
     </n-modal>
+
+    <n-modal
+      v-model:show="showDeployModal"
+      preset="card"
+      title="部署后端 API"
+      class="w-[640px]"
+      @update:show="(v: boolean) => { if (!v) stopDeployTimer() }"
+    >
+      <div class="space-y-3 text-sm">
+        <div class="text-xs text-muted">
+          在节点 <strong class="text-secondary">{{ deployTarget?.name }}</strong>（<span class="mono">{{ deployTarget?.ssh_user }}@{{ deployTarget?.ssh_host }}:{{ deployTarget?.ssh_port }}</span>）上经 SSH 执行
+          <span class="mono">install.sh install</span>：预检后从 GitHub Release 下载二进制并安装，需 root 或免密 sudo，耗时几分钟；装完自动保存初始 Token 并连接。
+        </div>
+        <n-form-item label="目标版本" label-placement="left" label-width="80">
+          <n-input v-model:value="deployVersion" placeholder="latest 或 v0.1.9" :disabled="conn.deploying" />
+        </n-form-item>
+        <div v-if="conn.deploying" class="text-xs text-secondary">
+          正在部署，请勿关闭窗口… 已耗时 {{ deployElapsed }} 秒
+        </div>
+        <div v-if="conn.deployTofuChallenge" class="space-y-2 rounded border border-warning p-3 text-sm">
+          <div>首次连接该主机，请核对 SSH 公钥 SHA-256 指纹：</div>
+          <div class="mono break-all text-xs">{{ conn.deployTofuChallenge.fingerprint }}</div>
+          <div class="flex gap-2">
+            <n-button size="small" type="primary" :loading="conn.deploying" @click="confirmDeployTOFU">
+              确认信任并继续部署
+            </n-button>
+            <n-button size="small" @click="conn.cancelDeployTOFU()">取消</n-button>
+          </div>
+        </div>
+        <div v-if="conn.deployResult" class="space-y-1.5">
+          <div class="text-xs font-medium">
+            <span v-if="conn.deployResult.success" class="text-success">部署成功</span>
+            <span v-else-if="conn.deployResult.already_installed" class="text-warning">已安装，无需重复部署</span>
+            <span v-else class="text-error">部署失败{{ conn.deployResult.exit_code >= 0 ? `（exit=${conn.deployResult.exit_code}）` : '' }}</span>
+            <span v-if="conn.deployResult.error" class="ml-1 text-secondary">{{ conn.deployResult.error }}</span>
+          </div>
+          <pre v-if="conn.deployResult.output" class="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2 text-xs mono">{{ conn.deployResult.output }}</pre>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button @click="showDeployModal = false">关闭</n-button>
+          <n-button
+            type="primary"
+            :loading="conn.deploying"
+            :disabled="conn.deploying || !!conn.deployTofuChallenge"
+            @click="runDeploy"
+          >
+            开始部署
+          </n-button>
+        </div>
+      </template>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onUnmounted, reactive, ref } from 'vue'
 import { useMessage, type FormInst, type FormRules } from 'naive-ui'
 import {
   desktopApi,
@@ -193,6 +256,88 @@ const showModal = ref(false)
 const saving = ref(false)
 const editingId = ref('')
 const formRef = ref<FormInst | null>(null)
+
+// 首次部署后端
+const showDeployModal = ref(false)
+const deployTarget = ref<ServerProfile | null>(null)
+const deployProfileId = ref('')
+const deployVersion = ref('latest')
+const deployElapsed = ref(0)
+let deployTimer: number | null = null
+
+function startDeployTimer() {
+  stopDeployTimer()
+  deployElapsed.value = 0
+  deployTimer = window.setInterval(() => {
+    deployElapsed.value += 1
+  }, 1000)
+}
+
+function stopDeployTimer() {
+  if (deployTimer !== null) {
+    window.clearInterval(deployTimer)
+    deployTimer = null
+  }
+}
+
+onUnmounted(() => {
+  stopDeployTimer()
+})
+
+function openDeploy(p: ServerProfile) {
+  deployTarget.value = p
+  deployProfileId.value = p.id
+  deployVersion.value = 'latest'
+  conn.deployResult = null
+  conn.deployTofuChallenge = null
+  deployElapsed.value = 0
+  showDeployModal.value = true
+}
+
+async function runDeploy() {
+  if (!deployTarget.value) return
+  const version = deployVersion.value.trim() || 'latest'
+  startDeployTimer()
+  try {
+    const res = await conn.deployBackend(deployTarget.value.id, version, false)
+    if (!res) return // TOFU 挑战：弹窗内显示指纹确认区
+    if (res.success) {
+      message.success(
+        `后端部署完成 (${res.status?.server_version ? 'v' + res.status.server_version : '已连接'} · ${res.status?.latency_ms ?? 0} ms)`
+      )
+    } else if (res.already_installed) {
+      message.warning('目标机已安装后端，无需重复部署；升级请用设置页的 SSH 在线更新')
+    } else {
+      message.error(res.error || '部署失败')
+    }
+  } catch (err) {
+    message.error('部署失败: ' + formatError(err))
+  } finally {
+    stopDeployTimer()
+  }
+}
+
+async function confirmDeployTOFU() {
+  const version = deployVersion.value.trim() || 'latest'
+  startDeployTimer()
+  try {
+    const res = await conn.confirmDeployTOFU(version)
+    if (!res) return
+    if (res.success) {
+      message.success(
+        `后端部署完成 (${res.status?.server_version ? 'v' + res.status.server_version : '已连接'} · ${res.status?.latency_ms ?? 0} ms)`
+      )
+    } else if (res.already_installed) {
+      message.warning('目标机已安装后端，无需重复部署；升级请用设置页的 SSH 在线更新')
+    } else {
+      message.error(res.error || '部署失败')
+    }
+  } catch (err) {
+    message.error('部署失败: ' + formatError(err))
+  } finally {
+    stopDeployTimer()
+  }
+}
 
 // SSH 相关规则只在隧道模式下生效（直连模式不校验这些字段）
 const rules: FormRules = {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { UNAUTHORIZED_MESSAGE, useConnectionStore } from './connection'
-import type { ProfileListResult, ServerProfile } from '@/api/client'
+import type { BackendDeployResult, ProfileListResult, ServerProfile } from '@/api/client'
 
 // connection store：401 统一处理入口（handleUnauthorized）与连接流程。
 // desktopApi 整体 mock，只保留真实的 formatError / setUnauthorizedHandler。
@@ -29,6 +29,9 @@ const apiStubs = vi.hoisted(() => ({
   ),
   updateBackendViaSSH: vi.fn(() =>
     Promise.resolve({ success: true, exit_code: 0, output: 'ok', status: { connected: true, profile_id: 'p1', profile_name: 'Node 1', mode: 'ssh_tunnel', latency_ms: 5 } })
+  ),
+  deployBackendViaSSH: vi.fn((): Promise<BackendDeployResult> =>
+    Promise.resolve({ success: true, exit_code: 0, output: 'installed', status: { connected: true, profile_id: 'p1', profile_name: 'Node 1', mode: 'ssh_tunnel', latency_ms: 8 } })
   ),
   getGeoData: vi.fn(() => Promise.resolve({ geoip: 'ok' }))
 }))
@@ -296,5 +299,72 @@ describe('useConnectionStore GeoData 缓存', () => {
     }
     await store.getGeoData()
     expect(store.cachedGeoData).toEqual({ geoip: 'ok' })
+  })
+})
+
+describe('useConnectionStore 首次部署后端', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('部署成功：写入结果与连接状态，deploying 复位', async () => {
+    const store = makeStore()
+    const res = await store.deployBackend('p1', 'v0.1.9', false)
+    expect(res?.success).toBe(true)
+    expect(apiStubs.deployBackendViaSSH).toHaveBeenCalledWith('p1', 'v0.1.9', false)
+    expect(store.deployResult?.success).toBe(true)
+    expect(store.status.connected).toBe(true)
+    expect(store.status.server_version).toBeUndefined()
+    expect(store.deploying).toBe(false)
+  })
+
+  it('TOFU 挑战：返回 null 并记录指纹，确认后以 trustTOFU=true 重试', async () => {
+    const store = makeStore()
+    store.profiles = [profile1]
+    apiStubs.deployBackendViaSSH.mockRejectedValueOnce(
+      new Error('unknown SSH host key for 1.2.3.4 (fingerprint: SHA256:abc123)')
+    )
+    const res = await store.deployBackend('p1', 'latest', false)
+    expect(res).toBeNull()
+    expect(store.deployTofuChallenge?.fingerprint).toBe('SHA256:abc123')
+    expect(store.deployTofuChallenge?.profileId).toBe('p1')
+    expect(store.deploying).toBe(false)
+
+    const res2 = await store.confirmDeployTOFU('latest')
+    expect(apiStubs.deployBackendViaSSH).toHaveBeenLastCalledWith('p1', 'latest', true)
+    expect(res2?.success).toBe(true)
+    expect(store.deployTofuChallenge).toBeNull()
+  })
+
+  it('已装过：返回 already_installed 结果，不抛错', async () => {
+    const store = makeStore()
+    apiStubs.deployBackendViaSSH.mockResolvedValueOnce({
+      success: false,
+      exit_code: 0,
+      output: 'XRAY_PANEL_ALREADY_INSTALLED=1',
+      already_installed: true,
+      error: '目标机已安装',
+      status: { connected: false, profile_id: '', profile_name: '', mode: '', latency_ms: 0 }
+    } satisfies BackendDeployResult)
+    const res = await store.deployBackend('p1', 'latest', false)
+    expect(res?.already_installed).toBe(true)
+    expect(store.deployResult?.already_installed).toBe(true)
+  })
+
+  it('普通失败：原样抛出，deploying 复位', async () => {
+    const store = makeStore()
+    apiStubs.deployBackendViaSSH.mockRejectedValueOnce(new Error('ssh dial failed'))
+    await expect(store.deployBackend('p1', 'latest', false)).rejects.toThrow('ssh dial failed')
+    expect(store.deploying).toBe(false)
+    expect(store.deployTofuChallenge).toBeNull()
+  })
+
+  it('无挑战时 confirmDeployTOFU 返回 null，不发请求', async () => {
+    const store = makeStore()
+    const res = await store.confirmDeployTOFU()
+    expect(res).toBeNull()
+    expect(apiStubs.deployBackendViaSSH).not.toHaveBeenCalled()
+    store.cancelDeployTOFU()
+    expect(store.deployTofuChallenge).toBeNull()
   })
 })
