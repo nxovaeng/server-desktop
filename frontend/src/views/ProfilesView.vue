@@ -165,12 +165,12 @@
           </n-form-item>
         </template>
 
-        <n-form-item label="API Bearer Token" :required="!form.has_api_token">
+        <n-form-item label="API Bearer Token" :required="form.mode === 'direct' && !form.has_api_token">
           <n-input
             v-model:value="secrets.api_token"
             type="password"
             show-password-on="click"
-            :placeholder="form.has_api_token ? '已保存在 Keyring（留空保持不变）' : 'xrp_...'"
+            :placeholder="form.has_api_token ? '已保存在 Keyring（留空保持不变）' : (form.mode === 'ssh_tunnel' ? '可留空，部署后端后自动填入' : 'xrp_...')"
           />
         </n-form-item>
       </n-form>
