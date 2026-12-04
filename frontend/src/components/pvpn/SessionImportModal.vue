@@ -11,27 +11,41 @@
       <n-alert type="info" :show-icon="false">
         <div class="space-y-1">
           <div class="font-medium text-strong">凭据导入与自动续期说明：</div>
-          <div>• 必须包含 <code class="mono font-semibold">access_token</code> 与 <code class="mono font-semibold">refresh_token</code>。</div>
-          <div>• <strong>会话中无需包含证书</strong>：服务端会自动使用凭据向 Proton 签发 24 小时 WireGuard 证书，并在到期前使用 <code class="mono font-semibold">refresh_token</code> 自动静默续期。</div>
+          <div>• 依次填写 <code class="mono font-semibold">Access Token</code>、<code class="mono font-semibold">Refresh Token</code> 与 <code class="mono font-semibold">UID</code>，三项均为必填。</div>
+          <div>• <strong>无需提供证书</strong>：服务端会自动使用凭据向 Proton 签发 24 小时 WireGuard 证书，并在到期前使用 <code class="mono font-semibold">Refresh Token</code> 自动静默续期。</div>
         </div>
       </n-alert>
 
-      <n-form-item label="Session JSON 凭据内容" path="sessionJson" :show-feedback="false">
+      <n-form-item label="Access Token（访问令牌）" path="accessToken">
         <n-input
-          v-model:value="form.sessionJson"
-          type="textarea"
-          :rows="7"
-          placeholder='{
-  "access_token": "...",
-  "refresh_token": "...",
-  "uid": "..."
-}'
+          v-model:value="form.accessToken"
+          type="password"
+          show-password-on="click"
+          placeholder="粘贴 Access Token"
+          class="font-mono text-xs"
+        />
+      </n-form-item>
+
+      <n-form-item label="Refresh Token（刷新令牌）" path="refreshToken">
+        <n-input
+          v-model:value="form.refreshToken"
+          type="password"
+          show-password-on="click"
+          placeholder="粘贴 Refresh Token，用于静默自动刷新续期"
+          class="font-mono text-xs"
+        />
+      </n-form-item>
+
+      <n-form-item label="UID" path="uid">
+        <n-input
+          v-model:value="form.uid"
+          placeholder="粘贴 UID"
           class="font-mono text-xs"
         />
       </n-form-item>
 
       <div class="flex items-center justify-between text-muted text-[11px] pt-1">
-        <span>提示：支持兼容标准 JSON（大小写驼峰或下划线命名均可）</span>
+        <span>提示：三项均从 Proton 会话里复制，粘贴时多余空格会自动去掉</span>
         <n-button text size="tiny" type="primary" @click="$emit('open-helper')">
           打开 ProtonVPN-Next Web 获取 Token ↗
         </n-button>
@@ -49,7 +63,7 @@
 
 <script setup lang="ts">
 import { nextTick, reactive, ref } from 'vue'
-import { type FormInst, type FormRules } from 'naive-ui'
+import { type FormInst, type FormItemRule, type FormRules } from 'naive-ui'
 
 defineProps<{
   show: boolean
@@ -63,34 +77,21 @@ const emit = defineEmits<{
 }>()
 
 const formRef = ref<FormInst | null>(null)
-const form = reactive({ sessionJson: '' })
+const form = reactive({ accessToken: '', refreshToken: '', uid: '' })
 
-// 解析 Session JSON（兼容驼峰和下划线命名），返回解析结果或错误信息
-function parseSession(raw: string): { ok: true; data: Record<string, any> } | { ok: false; error: string } {
-  let parsed: any
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return { ok: false, error: 'Session 格式必须为合法 JSON' }
-  }
-  if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'Session 须为 JSON 对象' }
-  const accessToken = String(parsed.access_token || parsed.AccessToken || '').trim()
-  const refreshToken = String(parsed.refresh_token || parsed.RefreshToken || '').trim()
-  if (!accessToken) return { ok: false, error: 'JSON 中必须包含 access_token 字段' }
-  if (!refreshToken) return { ok: false, error: 'JSON 中必须包含 refresh_token 字段（用于自动刷新续期）' }
-  return { ok: true, data: parsed }
-}
-
-const rules: FormRules = {
-  sessionJson: {
+function requiredRule(message: string): FormItemRule {
+  return {
     validator: (_rule, value) => {
-      const raw = String(value || '').trim()
-      if (!raw) return new Error('请输入或粘贴 Session JSON 凭据')
-      const res = parseSession(raw)
-      return res.ok || new Error(res.error)
+      return String(value || '').trim() ? true : new Error(message)
     },
     trigger: ['blur', 'input']
   }
+}
+
+const rules: FormRules = {
+  accessToken: requiredRule('请输入 Access Token'),
+  refreshToken: requiredRule('请输入 Refresh Token（用于自动刷新续期）'),
+  uid: requiredRule('请输入 UID')
 }
 
 async function submit() {
@@ -99,19 +100,20 @@ async function submit() {
   } catch {
     return
   }
-  const res = parseSession(form.sessionJson.trim())
-  if (!res.ok) return
-  const parsed = res.data
-  const accessToken = String(parsed.access_token || parsed.AccessToken || '').trim()
-  const refreshToken = String(parsed.refresh_token || parsed.RefreshToken || '').trim()
-  const uid = String(parsed.uid || parsed.UID || accessToken).trim()
-  const userId = String(parsed.user_id || parsed.UserID || '').trim()
-  emit('submit', { access_token: accessToken, refresh_token: refreshToken, uid, user_id: userId })
+  // 再守一道：测试桩的 validate 是空实现，空字段靠这里拦住；生产环境
+  // rules 已先拦过，走到这里三项都是去空格后非空。
+  const accessToken = form.accessToken.trim()
+  const refreshToken = form.refreshToken.trim()
+  const uid = form.uid.trim()
+  if (!accessToken || !refreshToken || !uid) return
+  emit('submit', { access_token: accessToken, refresh_token: refreshToken, uid, user_id: '' })
 }
 
 // 导入成功后由父组件调用，清空已导入的凭据
 function clear() {
-  form.sessionJson = ''
+  form.accessToken = ''
+  form.refreshToken = ''
+  form.uid = ''
   nextTick(() => formRef.value?.restoreValidation())
 }
 

@@ -782,7 +782,7 @@ async function handleImportSession(payload: {
   uid: string
   user_id: string
 }) {
-  // Session JSON 的格式与必填字段已由 SessionImportModal 的 :rules 校验
+  // 三个必填字段（Access Token / Refresh Token / UID）已由 SessionImportModal 的 :rules 校验
   importingSession.value = true
   try {
     const res = await desktopApi.importPVPNsession(payload)

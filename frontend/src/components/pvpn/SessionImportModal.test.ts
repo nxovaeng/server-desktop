@@ -3,15 +3,11 @@ import { mount } from '@vue/test-utils'
 import { flushPromises, naiveStubs } from '@/test-utils'
 import SessionImportModal from './SessionImportModal.vue'
 
-// SessionImportModal 的 parseSession 不导出，测提交路径：
-// 合法 JSON（下划线/驼峰命名）→ emit submit；非法/缺字段 → 不 emit。
+// SessionImportModal 现在是三字段表单（不再解析 JSON）：
+// 填满三个字段 → emit submit；任一留空 → 不 emit。
+// 注意：测试桩的 NForm.validate 是空实现，空字段靠组件 submit 里的守卫拦住。
 
-const validSession = JSON.stringify({
-  access_token: 'acc-123',
-  refresh_token: 'ref-456',
-  uid: 'user-1',
-  user_id: 'u-1'
-})
+type ModalWrapper = ReturnType<typeof mountModal>
 
 function mountModal() {
   return mount(SessionImportModal, {
@@ -20,11 +16,20 @@ function mountModal() {
   })
 }
 
-async function fillSession(wrapper: ReturnType<typeof mountModal>, json: string) {
-  await wrapper.find('.n-input-stub').setValue(json)
+async function fillForm(
+  wrapper: ModalWrapper,
+  access = 'acc-123',
+  refresh = 'ref-456',
+  uid = 'user-1'
+) {
+  const inputs = wrapper.findAll('.n-input-stub')
+  expect(inputs).toHaveLength(3)
+  await inputs[0].setValue(access)
+  await inputs[1].setValue(refresh)
+  await inputs[2].setValue(uid)
 }
 
-async function clickSubmit(wrapper: ReturnType<typeof mountModal>) {
+async function clickSubmit(wrapper: ModalWrapper) {
   const btn = wrapper.findAll('button').find((b) => b.text().includes('导入并激活'))
   if (!btn) throw new Error('submit button not found')
   await btn.trigger('click')
@@ -32,66 +37,54 @@ async function clickSubmit(wrapper: ReturnType<typeof mountModal>) {
 }
 
 describe('SessionImportModal', () => {
-  it('合法下划线命名 JSON 提交后 emit submit，字段原样透传', async () => {
+  it('填满三个字段提交后 emit submit，payload 形状不变（user_id 为空串）', async () => {
     const wrapper = mountModal()
-    await fillSession(wrapper, validSession)
+    await fillForm(wrapper)
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toHaveLength(1)
     expect(wrapper.emitted('submit')![0]).toEqual([
-      { access_token: 'acc-123', refresh_token: 'ref-456', uid: 'user-1', user_id: 'u-1' }
+      { access_token: 'acc-123', refresh_token: 'ref-456', uid: 'user-1', user_id: '' }
     ])
   })
 
-  it('驼峰命名（AccessToken/RefreshToken/UID/UserID）同样能解析', async () => {
+  it('字段首尾空格提交时自动去掉', async () => {
     const wrapper = mountModal()
-    await fillSession(
-      wrapper,
-      JSON.stringify({ AccessToken: 'A', RefreshToken: 'R', UID: 'U', UserID: 'UID-9' })
-    )
+    await fillForm(wrapper, '  acc-123  ', ' ref-456 ', '  user-1 ')
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')![0]).toEqual([
-      { access_token: 'A', refresh_token: 'R', uid: 'U', user_id: 'UID-9' }
+      { access_token: 'acc-123', refresh_token: 'ref-456', uid: 'user-1', user_id: '' }
     ])
   })
 
-  it('缺 uid 时用 access_token 兜底，缺 user_id 时为空串', async () => {
+  it('Access Token 为空不 emit submit', async () => {
     const wrapper = mountModal()
-    await fillSession(wrapper, JSON.stringify({ access_token: 'ACC', refresh_token: 'REF' }))
-    await clickSubmit(wrapper)
-    expect(wrapper.emitted('submit')![0]).toEqual([
-      { access_token: 'ACC', refresh_token: 'REF', uid: 'ACC', user_id: '' }
-    ])
-  })
-
-  it('非法 JSON 不 emit submit', async () => {
-    const wrapper = mountModal()
-    await fillSession(wrapper, '{not json')
+    await fillForm(wrapper, '', 'ref-456', 'user-1')
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('缺 access_token 不 emit submit', async () => {
+  it('Refresh Token 为空不 emit submit（续期必需）', async () => {
     const wrapper = mountModal()
-    await fillSession(wrapper, JSON.stringify({ refresh_token: 'REF' }))
+    await fillForm(wrapper, 'acc-123', '', 'user-1')
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('缺 refresh_token 不 emit submit（续期必需）', async () => {
+  it('UID 为空不 emit submit', async () => {
     const wrapper = mountModal()
-    await fillSession(wrapper, JSON.stringify({ access_token: 'ACC' }))
+    await fillForm(wrapper, 'acc-123', 'ref-456', '')
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('非对象 JSON（如数组/字符串）不 emit submit', async () => {
+  it('只填空格视为空，不 emit submit', async () => {
     const wrapper = mountModal()
-    await fillSession(wrapper, '["a", "b"]')
+    await fillForm(wrapper, '   ', 'ref-456', 'user-1')
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 
-  it('空输入不 emit submit', async () => {
+  it('三个字段都空不 emit submit', async () => {
     const wrapper = mountModal()
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toBeUndefined()
@@ -111,13 +104,17 @@ describe('SessionImportModal', () => {
     expect(wrapper.emitted('open-helper')).toHaveLength(1)
   })
 
-  it('clear() 清空输入（父组件导入成功后调用）', async () => {
+  it('clear() 清空三个字段（父组件导入成功后调用）', async () => {
     const wrapper = mountModal()
-    await fillSession(wrapper, validSession)
-    expect((wrapper.find('.n-input-stub').element as HTMLInputElement).value).toBe(validSession)
+    await fillForm(wrapper)
+    expect(
+      (wrapper.findAll('.n-input-stub')[0].element as HTMLInputElement).value
+    ).toBe('acc-123')
     ;(wrapper.vm as unknown as { clear: () => void }).clear()
     await flushPromises()
-    expect((wrapper.find('.n-input-stub').element as HTMLInputElement).value).toBe('')
+    for (const input of wrapper.findAll('.n-input-stub')) {
+      expect((input.element as HTMLInputElement).value).toBe('')
+    }
   })
 
   it('show 为 false 时不渲染表单内容', () => {
@@ -139,7 +136,7 @@ describe('SessionImportModal (sanity)', () => {
       props: { show: true, importing: true },
       global: { stubs: naiveStubs }
     })
-    await fillSession(wrapper, validSession)
+    await fillForm(wrapper)
     await clickSubmit(wrapper)
     expect(wrapper.emitted('submit')).toHaveLength(1)
   })
