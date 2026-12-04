@@ -311,4 +311,33 @@ describe('PVPNView 加载失败提示', () => {
     await nextTick()
     expect(wrapper.text()).toContain('该地区暂无可用节点')
   })
+
+  it('国家列表加载完后，快捷地区只保留真实有免费节点的国家（GB/DE 消失）', async () => {
+    apiStubs.getPVPNCountries.mockResolvedValueOnce({
+      countries: [
+        { code: 'US', name: 'United States', count: 100, avg_load: 20 },
+        { code: 'JP', name: 'Japan', count: 50, avg_load: 30 },
+        { code: 'NL', name: 'Netherlands', count: 40, avg_load: 25 },
+        { code: 'CH', name: 'Switzerland', count: 30, avg_load: 15 },
+        { code: 'SG', name: 'Singapore', count: 20, avg_load: 10 },
+        { code: 'CA', name: 'Canada', count: 15, avg_load: 12 }
+      ]
+    })
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    const text = wrapper.text()
+    for (const label of ['美国', '日本', '荷兰', '瑞士', '新加坡']) {
+      expect(text).toContain(label)
+    }
+    expect(text).not.toContain('英国')
+    expect(text).not.toContain('德国')
+  })
+
+  it('国家列表为空（未加载或加载失败）时快捷地区回落到静态列表', async () => {
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    const text = wrapper.text()
+    expect(text).toContain('英国')
+    expect(text).toContain('德国')
+  })
 })

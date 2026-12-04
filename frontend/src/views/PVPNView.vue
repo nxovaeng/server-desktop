@@ -148,7 +148,7 @@
             <div class="flex items-center gap-1.5 flex-wrap text-xs">
               <span class="text-muted mr-1">快捷地区：</span>
               <n-button
-                v-for="c in quickCountries"
+                v-for="c in availableQuickCountries"
                 :key="c.code"
                 size="tiny"
                 :type="selectedCountry === c.code ? 'primary' : 'default'"
@@ -505,6 +505,14 @@ const countryOptions = computed(() =>
     value: c.code
   }))
 )
+
+// 快捷地区只显示已加载国家列表里真实有免费节点的国家（后端只返回 Tier 0
+// 国家，所以 DE/GB 这类无免费节点的国家加载完后自动消失）；国家列表尚未
+// 加载（或加载失败）时回落到静态列表。
+const availableQuickCountries = computed(() => {
+  if (countries.value.length === 0) return quickCountries
+  return quickCountries.filter((c) => countries.value.some((cc) => cc.code === c.code))
+})
 
 const serverOptions = computed(() =>
   servers.value.map((s) => ({
