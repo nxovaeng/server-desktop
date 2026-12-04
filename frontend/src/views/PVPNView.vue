@@ -159,6 +159,23 @@
               </n-button>
             </div>
 
+            <!-- 加载失败提示（国家/节点拉取失败不再静默吞掉） -->
+            <n-alert
+              v-if="countriesError || serversError"
+              type="error"
+              size="small"
+              :show-icon="false"
+            >
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span>{{
+                  countriesError
+                    ? `国家列表加载失败：${countriesError}`
+                    : `节点列表加载失败：${serversError}`
+                }}</span>
+                <n-button size="tiny" type="error" secondary @click="retryLoad">重试</n-button>
+              </div>
+            </n-alert>
+
             <!-- 节点选择模式 -->
             <div class="pt-2 border-t border-subtle space-y-3">
               <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
@@ -180,6 +197,9 @@
                     :loading="loadingServers"
                   />
                 </n-form-item>
+                <div v-if="!loadingServers && servers.length === 0" class="text-xs text-muted">
+                  该地区暂无可用节点（免费节点为空），请换个地区或稍后重试。
+                </div>
               </div>
             </div>
 
@@ -460,6 +480,8 @@ const importingSession = ref(false)
 const status = ref<PVPNStatusResponse | null>(null)
 const countries = ref<PVPNCountryDTO[]>([])
 const servers = ref<PVPNServerDTO[]>([])
+const countriesError = ref('')
+const serversError = ref('')
 
 const selectedCountry = ref('US')
 const selectedServer = ref('')
@@ -558,10 +580,14 @@ async function loadCountries() {
   try {
     const res = await desktopApi.getPVPNCountries()
     countries.value = res.countries || []
+    countriesError.value = ''
     if (selectedCountry.value) {
       await loadServers(selectedCountry.value)
     }
   } catch (err) {
+    countriesError.value = formatError(err)
+    serversError.value = ''
+    message.error('加载国家列表失败: ' + formatError(err))
     console.warn('Failed to load countries:', err)
   } finally {
     loadingCountries.value = false
@@ -574,13 +600,24 @@ async function loadServers(country: string) {
   try {
     const res = await desktopApi.getPVPNServers(country)
     servers.value = (res.servers || []).sort((a, b) => a.load - b.load)
+    serversError.value = ''
     if (servers.value.length > 0 && !selectedServer.value) {
       selectedServer.value = servers.value[0].name
     }
   } catch (err) {
+    serversError.value = formatError(err)
+    message.error('加载节点列表失败: ' + formatError(err))
     console.warn('Failed to load servers:', err)
   } finally {
     loadingServers.value = false
+  }
+}
+
+async function retryLoad() {
+  if (countriesError.value) {
+    await loadCountries()
+  } else if (serversError.value) {
+    await loadServers(selectedCountry.value)
   }
 }
 

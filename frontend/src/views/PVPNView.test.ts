@@ -14,6 +14,7 @@ import type {
   PVPNStatusResponse
 } from '@/api/types'
 import PVPNView from './PVPNView.vue'
+import { useConnectionStore } from '@/stores/connection'
 
 // PVPNView 父组件流程（P2-14）：访客登录 → captcha 续登 → 会话导入。
 // 用 shallowMount：三个 Modal 子组件与 naive-ui 全部自动桩化，只测父组件
@@ -247,5 +248,67 @@ describe('PVPNView 会话导入流程', () => {
     })
     expect(messageStub.error).toHaveBeenCalledWith('导入失败: invalid refresh_token')
     expect(modal(wrapper, 'SessionImportModal').props('show')).toBe(true)
+  })
+})
+
+describe('PVPNView 加载失败提示', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  /** 已连接挂载：onMounted 的 loadData 会跑完 状态 → 国家 → 节点 整条链。 */
+  function mountConnectedView() {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useConnectionStore(pinia)
+    store.status = {
+      connected: true,
+      profile_id: 'p1',
+      profile_name: '',
+      mode: 'ssh_tunnel',
+      latency_ms: 0
+    }
+    return shallowMount(PVPNView, { global: { plugins: [pinia] } })
+  }
+
+  async function settle(wrapper: ViewWrapper) {
+    await flushPromises()
+    await nextTick()
+    await wrapper.vm.$forceUpdate()
+    await nextTick()
+  }
+
+  it('国家列表加载失败：报错提示 + 错误卡片，点重试可恢复', async () => {
+    apiStubs.getPVPNCountries.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    expect(messageStub.error).toHaveBeenCalledWith('加载国家列表失败: boom')
+    expect(wrapper.text()).toContain('国家列表加载失败：boom')
+    // 重试后恢复：第二次拉取成功，错误卡片消失
+    apiStubs.getPVPNCountries.mockResolvedValueOnce({ countries: [] })
+    await clickViewButton(wrapper, '重试')
+    await settle(wrapper)
+    expect(apiStubs.getPVPNCountries).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).not.toContain('国家列表加载失败')
+  })
+
+  it('节点列表加载失败：报错提示 + 错误卡片，国家列表本身不受影响', async () => {
+    apiStubs.getPVPNCountries.mockResolvedValueOnce({
+      countries: [{ code: 'US', name: 'United States', count: 10, avg_load: 20 }]
+    })
+    apiStubs.getPVPNServers.mockRejectedValueOnce(new Error('srv down'))
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    expect(messageStub.error).toHaveBeenCalledWith('加载节点列表失败: srv down')
+    expect(wrapper.text()).toContain('节点列表加载失败：srv down')
+    expect(wrapper.text()).not.toContain('国家列表加载失败')
+  })
+
+  it('手动模式下节点为空时显示空态提示，而不是空白下拉框', async () => {
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    ;(wrapper.vm as unknown as { connectMode: string }).connectMode = 'manual'
+    await nextTick()
+    expect(wrapper.text()).toContain('该地区暂无可用节点')
   })
 })
