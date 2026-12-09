@@ -254,6 +254,9 @@ describe('PVPNView 会话导入流程', () => {
 describe('PVPNView 加载失败提示', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // 这组测的是已登录后的列表加载失败：状态先桩成已登录，否则
+    // loadData 不会调 loadCountries（opt-in 登录）。
+    apiStubs.getPVPNStatus.mockResolvedValue({ logged_in: true } as PVPNStatusResponse)
   })
 
   /** 已连接挂载：onMounted 的 loadData 会跑完 状态 → 国家 → 节点 整条链。 */
@@ -339,5 +342,64 @@ describe('PVPNView 加载失败提示', () => {
     const text = wrapper.text()
     expect(text).toContain('英国')
     expect(text).toContain('德国')
+  })
+})
+
+describe('PVPNView 未登录时不自动拉列表', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    apiStubs.getPVPNStatus.mockResolvedValue({ logged_in: false } as PVPNStatusResponse)
+  })
+
+  function mountConnectedView() {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useConnectionStore(pinia)
+    store.status = {
+      connected: true,
+      profile_id: 'p1',
+      profile_name: '',
+      mode: 'ssh_tunnel',
+      latency_ms: 0
+    }
+    return shallowMount(PVPNView, { global: { plugins: [pinia] } })
+  }
+
+  async function settle(wrapper: ViewWrapper) {
+    await flushPromises()
+    await nextTick()
+    await wrapper.vm.$forceUpdate()
+    await nextTick()
+  }
+
+  it('未登录挂载：只拉状态，不拉国家/节点列表，也不报错，显示未登录提示', async () => {
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    expect(apiStubs.getPVPNStatus).toHaveBeenCalled()
+    expect(apiStubs.getPVPNCountries).not.toHaveBeenCalled()
+    expect(apiStubs.getPVPNServers).not.toHaveBeenCalled()
+    expect(messageStub.error).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('尚未登录 Proton')
+  })
+
+  it('已登录挂载：自动拉国家列表，未登录提示消失', async () => {
+    apiStubs.getPVPNStatus.mockResolvedValue({ logged_in: true } as PVPNStatusResponse)
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    expect(apiStubs.getPVPNCountries).toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('尚未登录 Proton')
+  })
+
+  it('访客登录成功后自动加载列表（登录前不拉，登录后拉）', async () => {
+    const wrapper = mountConnectedView()
+    await settle(wrapper)
+    expect(apiStubs.getPVPNCountries).not.toHaveBeenCalled()
+    // 登录成功后的 loadData 拿到已登录状态
+    apiStubs.getPVPNStatus.mockResolvedValueOnce({ logged_in: true } as PVPNStatusResponse)
+    await emitSubmit(wrapper, 'GuestLoginModal', {
+      mode: 'proxy',
+      proxyUrl: 'https://proxy.example/api'
+    })
+    expect(apiStubs.getPVPNCountries).toHaveBeenCalledTimes(1)
   })
 })

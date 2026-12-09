@@ -132,6 +132,16 @@
               从 Proton VPN 免费节点中选择目标出口，服务端将自动维护 WireGuard 会话并秒级建立连接。
             </div>
 
+            <!-- 未登录时不拉列表：入口在上方状态卡片的「访客登录」/「导入会话」 -->
+            <n-alert
+              v-if="!status?.logged_in"
+              type="info"
+              size="small"
+              :show-icon="false"
+            >
+              <span class="text-xs">尚未登录 Proton：请先在上方点「访客登录」（或导入会话），登录后才会加载免费节点列表。</span>
+            </n-alert>
+
             <!-- 国家选择下拉框 -->
             <n-form-item label="目标出口国家 / 地区" :show-feedback="false">
               <n-select
@@ -140,6 +150,7 @@
                 placeholder="搜索或选择出口国家 (如 美国 US、日本 JP、荷兰 NL)"
                 :options="countryOptions"
                 :loading="loadingCountries"
+                :disabled="!status?.logged_in"
                 @update:value="onCountryChange"
               />
             </n-form-item>
@@ -153,6 +164,7 @@
                 size="tiny"
                 :type="selectedCountry === c.code ? 'primary' : 'default'"
                 :secondary="selectedCountry === c.code"
+                :disabled="!status?.logged_in"
                 @click="quickSelectCountry(c.code)"
               >
                 {{ c.label }}
@@ -237,7 +249,7 @@
             <n-alert type="info" size="small">
               <div class="space-y-1 text-xs">
                 <div>• <strong>凭据与会话落盘</strong>：访客身份凭证与 WireGuard 私钥持久化于服务端 <code class="mono">{{ status?.session_path || '/opt/xray-panel/proton/session.json' }}</code>（权限 0600）。</div>
-                <div>• <strong>登录时机与手动触发</strong>：拉取节点或首次建立连接时自动按需登录；亦可随时在上方卡片点击「刷新凭据 / 立即登录」手动重新获取访客身份与全新 24 小时证书。</div>
+                <div>• <strong>登录时机与手动触发</strong>：只在你主动点「访客登录」「导入会话」或「连接所选地区」时才登录，打开页面、刷新列表不会自动登录；已登录时可随时在上方卡片点「刷新访客」重新获取访客身份与全新 24 小时证书。</div>
                 <div>• <strong>24 小时动态轮换机制</strong>：Proton 官方证书有效期固定为 24 小时，服务端后台看门狗每 5 分钟轮询，在剩余有效期不足 2 小时时静默申请新证书并热重载 WireProxy，免去人工干预。</div>
                 <div>• <strong>链路对齐与自愈</strong>：可在修改本地 SOCKS5 端口后自动同步 Xray <span class="mono text-accent">proton</span> 出站规则；每 30 秒健康检测并在节点故障时秒级故障转移。</div>
               </div>
@@ -575,7 +587,16 @@ async function loadData() {
     if (status.value.country) {
       selectedCountry.value = status.value.country
     }
-    await loadCountries()
+    if (status.value.logged_in) {
+      await loadCountries()
+    } else {
+      // 未登录不是错误：不拉国家/节点列表，等用户点「访客登录」
+      // 或导入会话后再加载；登录成功后的 loadData 会自动补上。
+      countries.value = []
+      servers.value = []
+      countriesError.value = ''
+      serversError.value = ''
+    }
   } catch (err) {
     message.error('加载 Proton 状态失败: ' + formatError(err))
   } finally {
