@@ -1,0 +1,93 @@
+import type { DomainDTO } from '@/api/types'
+
+// 证书匹配口径与后端 findMatchingDomainCert 一致：精确域名优先，其次
+// 一层通配。通配记录两种存法都认：domain="*.parent"，或 domain="parent"
+// 且 is_wildcard=true（用户填基础域名、证书 SAN 是通配时就是后者）。
+// 多级子域不被一层通配覆盖。
+
+export type CertMatchVia = 'exact' | 'wildcard'
+
+export interface CertMatch {
+  kind: 'empty' | 'matched' | 'disabled' | 'missing' | 'none'
+  via?: CertMatchVia
+  record?: DomainDTO
+}
+
+export function isWildcardRecord(d: DomainDTO): boolean {
+  return d.is_wildcard || d.domain.trim().startsWith('*.')
+}
+
+// 选中证书记录后应填入的域名：精确记录填自身；通配记录填 *.parent，
+// 由用户把 * 换成子域名前缀。
+export function domainForCertRecord(d: DomainDTO): string {
+  const name = d.domain.trim().toLowerCase()
+  if (name.startsWith('*.')) return name
+  if (d.is_wildcard) return '*.' + name
+  return name
+}
+
+function candidates(domains: DomainDTO[], host: string): { record: DomainDTO; via: CertMatchVia }[] {
+  const target = host.trim().toLowerCase()
+  const out: { record: DomainDTO; via: CertMatchVia }[] = []
+  for (const d of domains) {
+    if (d.domain.trim().toLowerCase() === target) out.push({ record: d, via: 'exact' })
+  }
+  const dot = target.indexOf('.')
+  if (dot > 0) {
+    const parent = target.slice(dot + 1)
+    for (const d of domains) {
+      if (d.domain.trim().toLowerCase() === '*.' + parent) out.push({ record: d, via: 'wildcard' })
+    }
+    for (const d of domains) {
+      if (d.is_wildcard && d.domain.trim().toLowerCase() === parent) out.push({ record: d, via: 'wildcard' })
+    }
+  }
+  return out
+}
+
+export function matchCertRecord(domains: DomainDTO[], host: string): CertMatch {
+  const target = host.trim().toLowerCase()
+  if (!target) return { kind: 'empty' }
+  const cands = candidates(domains, target)
+  for (const c of cands) {
+    if (c.record.enabled && c.record.has_cert && c.record.cert_path && c.record.key_path) {
+      return { kind: 'matched', via: c.via, record: c.record }
+    }
+  }
+  for (const c of cands) {
+    if (c.record.enabled) return { kind: 'missing', via: c.via, record: c.record }
+  }
+  for (const c of cands) {
+    if (!c.record.enabled) return { kind: 'disabled', via: c.via, record: c.record }
+  }
+  return { kind: 'none' }
+}
+
+export function certMatchText(match: CertMatch, host: string): string {
+  const target = host.trim().toLowerCase()
+  switch (match.kind) {
+    case 'empty':
+      return '填写域名后显示证书匹配状态'
+    case 'matched':
+      return match.via === 'exact'
+        ? `已匹配证书记录 ${match.record!.domain}（精确匹配）`
+        : `已匹配通配符证书记录 ${match.record!.domain}（覆盖一层子域）`
+    case 'disabled':
+      return `匹配记录 ${match.record!.domain} 已禁用，请先在「域名证书」启用它`
+    case 'missing':
+      return `匹配记录 ${match.record!.domain} 证书文件不可用，请检查证书/私钥路径`
+    case 'none': {
+      const dot = target.indexOf('.')
+      const parent = dot > 0 ? target.slice(dot + 1) : ''
+      const forms = parent ? `${target}、*.${parent} 或 ${parent}（通配符证书）` : target
+      return `未匹配到证书记录：需要 ${forms}，请先在「域名证书」申请/上传，或从下拉选现有证书`
+    }
+  }
+}
+
+export function certRecordOptions(domains: DomainDTO[]): { label: string; value: string }[] {
+  return domains.map((d) => ({
+    label: `${d.domain}${isWildcardRecord(d) ? '（通配符）' : ''}${d.enabled ? '' : '（已禁用）'}`,
+    value: d.id
+  }))
+}

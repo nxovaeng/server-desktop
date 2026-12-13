@@ -25,6 +25,15 @@ describe('域名与 Nginx 反代页签', () => {
     expect(proxyTab.match(/前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录/g)).toHaveLength(2)
   })
 
+  it('两卡有证书记录下拉与匹配状态，列表与入站下拉同源', () => {
+    expect(proxyTab.match(/从现有证书记录选择/g)).toHaveLength(2)
+    expect(proxyTab).toContain('certMatchText(apiCertMatch, form.api_domain)')
+    expect(proxyTab).toContain('certMatchText(subCertMatch, form.sub_domain)')
+    expect(src).toContain('desktopApi.listDomains()')
+    expect(src).toContain('matchCertRecord(certDomains.value, form.api_domain)')
+    expect(src).toContain('matchCertRecord(certDomains.value, form.sub_domain)')
+  })
+
   it('开启失败透传后端具体原因', () => {
     expect(src).toContain("message.error('开启订阅 Nginx 反代失败: ' + formatError(err))")
     expect(src).toContain("message.error('开启 API 反代失败: ' + formatError(err))")

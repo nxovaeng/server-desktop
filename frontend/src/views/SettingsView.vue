@@ -273,10 +273,27 @@
                 </div>
               </div>
               <n-form label-placement="left" label-width="110" size="small">
-                <n-form-item label="API 域名" :show-feedback="false">
-                  <n-input v-model:value="form.api_domain" class="mono" placeholder="api.example.com（与「基础参数」API 直连域名同一字段，开启时自动保存）" />
-                </n-form-item>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <n-form-item label="API 域名" :show-feedback="false">
+                    <n-input v-model:value="form.api_domain" class="mono" placeholder="api.example.com（与「基础参数」API 直连域名同一字段，开启时自动保存）" />
+                  </n-form-item>
+                  <n-form-item label="证书记录" :show-feedback="false">
+                    <n-select
+                      :value="null"
+                      :options="certOptions"
+                      :loading="certDomainsLoading"
+                      clearable
+                      placeholder="从现有证书记录选择"
+                      @update:value="(id: string | null) => pickCertRecord('api', id)"
+                    />
+                  </n-form-item>
+                </div>
               </n-form>
+              <div class="flex items-center gap-2 flex-wrap">
+                <n-tag size="small" :type="certMatchTagType(apiCertMatch)">
+                  {{ certDomainsLoaded ? certMatchText(apiCertMatch, form.api_domain) : '证书记录未加载' }}
+                </n-tag>
+              </div>
               <n-alert type="info" size="small">
                 前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。该域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与订阅域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
@@ -331,8 +348,23 @@
                   <n-form-item label="订阅路径前缀" :show-feedback="false">
                     <n-input v-model:value="form.sub_path" class="mono" placeholder="/d" />
                   </n-form-item>
+                  <n-form-item label="证书记录" :show-feedback="false">
+                    <n-select
+                      :value="null"
+                      :options="certOptions"
+                      :loading="certDomainsLoading"
+                      clearable
+                      placeholder="从现有证书记录选择"
+                      @update:value="(id: string | null) => pickCertRecord('sub', id)"
+                    />
+                  </n-form-item>
                 </div>
               </n-form>
+              <div class="flex items-center gap-2 flex-wrap">
+                <n-tag size="small" :type="certMatchTagType(subCertMatch)">
+                  {{ certDomainsLoaded ? certMatchText(subCertMatch, form.sub_domain) : '证书记录未加载' }}
+                </n-tag>
+              </div>
               <n-alert type="info" size="small">
                 前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；会自动从「域名证书」中精确匹配或通配符匹配 TLS 证书。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
@@ -589,10 +621,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
-import type { CFTunnelStatus, DirectDomainStrategy, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
+import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
+import { certMatchText, certRecordOptions, domainForCertRecord, isWildcardRecord, matchCertRecord, type CertMatch } from '@/utils/certMatch'
 import { isDomain, isHost } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 import { useThemeStore } from '@/stores/theme'
@@ -618,6 +651,10 @@ const subNginxResult = ref('')
 const applyingAPINginx = ref(false)
 const disablingAPINginx = ref(false)
 const apiNginxResult = ref('')
+// 反代两卡的证书匹配状态：域名证书记录列表（与入站下拉同源）
+const certDomains = ref<DomainDTO[]>([])
+const certDomainsLoaded = ref(false)
+const certDomainsLoading = ref(false)
 
 const cfStatus = ref<CFTunnelStatus | null>(null)
 const speedtestStatus = ref<SpeedtestStatus | null>(null)
@@ -658,6 +695,55 @@ const form = reactive({
 
 const basicFormRef = ref<FormInst | null>(null)
 const speedtestFormRef = ref<FormInst | null>(null)
+
+const certOptions = computed(() => certRecordOptions(certDomains.value))
+const apiCertMatch = computed(() => matchCertRecord(certDomains.value, form.api_domain))
+const subCertMatch = computed(() => matchCertRecord(certDomains.value, form.sub_domain))
+
+function certMatchTagType(match: CertMatch): 'success' | 'warning' | 'error' | 'default' {
+  if (!certDomainsLoaded.value) return 'default'
+  switch (match.kind) {
+    case 'matched':
+      return 'success'
+    case 'disabled':
+    case 'missing':
+      return 'warning'
+    case 'none':
+      return 'error'
+    default:
+      return 'default'
+  }
+}
+
+async function loadCertDomains() {
+  if (!conn.status.connected) return
+  certDomainsLoading.value = true
+  try {
+    const res = await desktopApi.listDomains()
+    certDomains.value = res.domains || []
+    certDomainsLoaded.value = true
+  } catch {
+    // 证书列表加载失败不阻塞设置页；状态行显示未加载，开启时后端仍会分因报错
+    certDomainsLoaded.value = false
+  } finally {
+    certDomainsLoading.value = false
+  }
+}
+
+function pickCertRecord(target: 'api' | 'sub', id: string | null) {
+  if (!id) return
+  const record = certDomains.value.find((d) => d.id === id)
+  if (!record) return
+  const domain = domainForCertRecord(record)
+  if (target === 'api') form.api_domain = domain
+  else form.sub_domain = domain
+  if (isWildcardRecord(record)) {
+    message.info(`已填入 ${domain}，请把 * 换成子域名前缀（如 ${target}.${domain.slice(2)}）`)
+  }
+  if (!record.enabled) {
+    message.warning(`记录 ${record.domain} 已禁用，请先在「域名证书」启用它`)
+  }
+}
 
 const optionalDomain = (message: string) => ({
   validator: (_rule: unknown, value: unknown) => {
@@ -755,6 +841,7 @@ async function load() {
     speedtestStatus.value = sp
     speedtestForm.domain = sp.domain
     speedtestForm.sub_path = sp.sub_path || '/speedtest'
+    await loadCertDomains()
   } catch (err) {
     message.error('加载设置失败: ' + formatError(err))
   } finally {
@@ -1096,6 +1183,11 @@ watch(
     }
   }
 )
+
+// 切到反代页签时刷新证书记录，用户刚在「域名证书」加的证书立刻可见
+watch(activeTab, (tab) => {
+  if (tab === 'proxy') loadCertDomains()
+})
 
 onMounted(load)
 </script>
