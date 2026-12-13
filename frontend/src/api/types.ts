@@ -192,7 +192,23 @@ export interface UpdateUserRequest {
 
 export type InboundProtocol = 'vless' | 'trojan' | 'wireguard'
 export type InboundTransport = 'xhttp' | 'grpc' | 'ws' | 'raw'
+// xhttp mode 只允许两档：packet-up（默认，CDN 稳定档）/ stream-up（低延迟档）
+export type XhttpMode = 'packet-up' | 'stream-up'
 export type DomainType = 'direct' | 'cdn'
+
+// 入站连接端点（多优选域名）：Create/Update 整表替换，Get/List 返回。
+// sni/host/path 为空表示继承入站级配置；grpc 入站 path 必须为空
+// （serviceName 不能按域名覆盖，后端保存即拒）。
+export interface InboundEndpointDTO {
+  remark: string
+  address: string
+  port: number
+  sni: string
+  host: string
+  path: string
+  enabled: boolean
+  sort_order: number
+}
 
 export interface DomainSummaryDTO {
   id: string
@@ -214,10 +230,10 @@ export interface InboundDTO {
   path: string
   service_name: string
   host: string
-  mode: string
+  mode: XhttpMode | ''
   actual_domain: string
   custom_sni: string
-  connect_domain: string
+  endpoints: InboundEndpointDTO[]
   has_wg_secret_key: boolean
   wg_public_key: string
   wg_peer_pub_key: string
@@ -247,9 +263,9 @@ export interface UpsertInboundRequest {
   path?: string
   service_name?: string
   host?: string
-  mode?: string
+  mode?: XhttpMode | ''
   custom_sni?: string
-  connect_domain?: string
+  endpoints?: InboundEndpointDTO[]
   wg_secret_key?: string
   wg_public_key?: string
   wg_peer_pub_key?: string

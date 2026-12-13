@@ -12,8 +12,22 @@
 
     <n-data-table :columns="columns" :data="inbounds" :loading="loading" size="small" />
 
-    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑入站' : '新增入站'" class="w-[620px]">
+    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑入站' : '新增入站'" class="w-[780px] max-w-[95vw]">
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="120" size="small">
+        <!-- 预设仅新建时显示：编辑时点选会覆盖现有 protocol/transport/mode，易误触 -->
+        <n-form-item v-if="!editingId" label="CDN 预设">
+          <div class="flex flex-wrap gap-2">
+            <n-button
+              v-for="p in INBOUND_PRESETS"
+              :key="p.key"
+              size="small"
+              :type="activePresetKey === p.key ? 'primary' : 'default'"
+              @click="applyPreset(p)"
+            >
+              {{ p.label }}
+            </n-button>
+          </div>
+        </n-form-item>
         <n-form-item label="标签 (Tag)" path="tag">
           <n-input v-model:value="form.tag" placeholder="留空自动生成" />
         </n-form-item>
@@ -49,6 +63,12 @@
               ]"
             />
           </n-form-item>
+          <n-form-item v-if="form.transport === 'xhttp'" label="XHTTP Mode">
+            <div class="w-full">
+              <n-select v-model:value="form.mode" :options="XHTTP_MODES" />
+              <div class="text-xs text-muted mt-1">{{ XHTTP_MODES.find((m) => m.value === form.mode)?.hint }}</div>
+            </div>
+          </n-form-item>
           <n-form-item v-if="form.transport !== 'grpc'" label="路径" path="path">
             <div class="flex gap-2 w-full">
               <n-input v-model:value="form.path" placeholder="留空自动生成随机路径" />
@@ -64,11 +84,80 @@
           <n-form-item label="关联域名 (Nginx)">
             <n-select v-model:value="form.domain_id" :options="domainOptions" clearable placeholder="无（免 Nginx / 隧道模式）" />
           </n-form-item>
+          <n-form-item v-if="selectedDomain?.type === 'cdn'" label="CDN 侧清单">
+            <n-alert type="info" :show-icon="false" class="w-full">
+              <ul class="list-disc pl-4 text-xs space-y-0.5">
+                <li>域名开橙云（Proxied）</li>
+                <li>开启 HTTP/2 to origin（回源 HTTP/2）</li>
+                <li v-if="form.transport === 'grpc'">开启 gRPC（Network → gRPC）</li>
+                <li>路径前缀缓存规则设为 Bypass（Cache Rules）</li>
+                <li>回源 Host / SNI 与下方端点条目一致</li>
+              </ul>
+            </n-alert>
+          </n-form-item>
           <n-form-item v-if="!form.domain_id" label="自定义 SNI" path="custom_sni">
             <n-input v-model:value="form.custom_sni" placeholder="纯隧道模式（如 CF Tunnel）填写实际域名" />
           </n-form-item>
-          <n-form-item label="连接目标域名" path="connect_domain">
-            <n-input v-model:value="form.connect_domain" placeholder="可选，CDN 优选域名" />
+          <n-form-item label="连接端点">
+            <div class="w-full space-y-2">
+              <div class="text-xs text-muted">
+                多优选域名/地址，订阅按启用条目逐条展开；不添加则按关联域名/SNI 生成单条。SNI/Host/路径留空=继承入站配置。
+              </div>
+              <div
+                v-for="(ep, i) in form.endpoints"
+                :key="i"
+                class="border border-subtle rounded p-2 space-y-2"
+              >
+                <div class="flex items-center gap-2">
+                  <n-input v-model:value="ep.remark" placeholder="备注（可选）" class="flex-1" />
+                  <n-switch v-model:value="ep.enabled" size="small" />
+                  <span class="text-xs text-muted">{{ ep.enabled ? '启用' : '停用' }}</span>
+                  <n-button size="tiny" type="error" quaternary @click="removeEndpoint(i)">删除</n-button>
+                </div>
+                <div class="flex gap-2">
+                  <n-input
+                    v-model:value="ep.address"
+                    placeholder="连接地址（域名或 IP，必填）"
+                    class="flex-1"
+                    :status="endpointFieldStatus(i, 'address')"
+                  />
+                  <n-input-number
+                    v-model:value="ep.port"
+                    :min="1"
+                    :max="65535"
+                    placeholder="443"
+                    class="w-[110px]"
+                    :status="endpointFieldStatus(i, 'port')"
+                  />
+                </div>
+                <div class="flex gap-2">
+                  <n-input
+                    v-model:value="ep.sni"
+                    placeholder="SNI（空=继承）"
+                    class="flex-1"
+                    :status="endpointFieldStatus(i, 'sni')"
+                  />
+                  <n-input
+                    v-model:value="ep.host"
+                    placeholder="Host（空=继承）"
+                    class="flex-1"
+                    :status="endpointFieldStatus(i, 'host')"
+                  />
+                  <n-input
+                    v-model:value="ep.path"
+                    :disabled="form.transport === 'grpc'"
+                    :placeholder="form.transport === 'grpc' ? 'gRPC 共用 ServiceName' : '路径（空=继承）'"
+                    class="flex-1"
+                    :status="endpointFieldStatus(i, 'path')"
+                  />
+                </div>
+                <div v-if="form.transport === 'grpc'" class="text-xs text-muted">
+                  gRPC 端点不支持覆盖路径，多域名共用上方 ServiceName。
+                </div>
+                <div v-for="msg in endpointRowErrors(i)" :key="msg" class="text-xs text-red-500">{{ msg }}</div>
+              </div>
+              <n-button size="small" dashed class="w-full" @click="addEndpoint">+ 添加端点</n-button>
+            </div>
           </n-form-item>
           <n-form-item label="排除出订阅">
             <n-switch v-model:value="form.exclude_from_sub" />
@@ -141,11 +230,26 @@ import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type {
   DomainDTO,
   InboundDTO,
+  InboundEndpointDTO,
   InboundProtocol,
   InboundTransport,
-  InboundWGClientConfigResponse
+  InboundWGClientConfigResponse,
+  XhttpMode
 } from '@/api/types'
 import { isCIDR, isDomain, isPort, isWGKey } from '@/utils/formValidators'
+import {
+  INBOUND_PRESETS,
+  XHTTP_MODES,
+  applyInboundPreset,
+  emptyEndpoint,
+  endpointsFromDTO,
+  normalizeEndpointsForSave,
+  normalizeXhttpMode,
+  payloadMode,
+  validateEndpoints,
+  type EndpointFieldError,
+  type InboundPreset
+} from '@/utils/inboundEndpoints'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -173,7 +277,8 @@ const form = reactive({
   service_name: '',
   domain_id: '' as string | null,
   custom_sni: '',
-  connect_domain: '',
+  mode: 'packet-up' as XhttpMode,
+  endpoints: [] as InboundEndpointDTO[],
   exclude_from_sub: false,
   wg_secret_key: '',
   wg_public_key: '',
@@ -184,8 +289,46 @@ const form = reactive({
 })
 
 const domainOptions = computed(() =>
-  domains.value.map((d) => ({ label: d.domain, value: d.id }))
+  domains.value.map((d) => ({ label: `${d.domain}（${d.type === 'cdn' ? 'CDN' : '直连'}）`, value: d.id }))
 )
+
+const selectedDomain = computed(() => domains.value.find((d) => d.id === form.domain_id) || null)
+
+// 当前 protocol/transport/mode 恰好命中某档预设时高亮（手动改字段后自动取消高亮）
+const activePresetKey = computed(
+  () =>
+    INBOUND_PRESETS.find(
+      (p) => p.protocol === form.protocol && p.transport === form.transport && p.mode === form.mode
+    )?.key || ''
+)
+
+function applyPreset(p: InboundPreset) {
+  Object.assign(form, applyInboundPreset(p))
+}
+
+function addEndpoint() {
+  form.endpoints.push(emptyEndpoint())
+}
+
+function removeEndpoint(i: number) {
+  form.endpoints.splice(i, 1)
+}
+
+// 端点校验错误只在点过保存后展示，避免刚加的空行立刻满屏标红；展示后随输入实时更新
+const endpointValidationAttempted = ref(false)
+const endpointErrors = computed<EndpointFieldError[]>(() =>
+  endpointValidationAttempted.value && form.protocol !== 'wireguard'
+    ? validateEndpoints(form.endpoints, form.transport)
+    : []
+)
+
+function endpointFieldStatus(i: number, field: EndpointFieldError['field']) {
+  return endpointErrors.value.some((e) => e.index === i && e.field === field) ? 'error' : undefined
+}
+
+function endpointRowErrors(i: number): string[] {
+  return endpointErrors.value.filter((e) => e.index === i).map((e) => e.message)
+}
 
 const formRef = ref<FormInst | null>(null)
 
@@ -247,7 +390,6 @@ const rules: FormRules = {
     trigger: ['blur', 'input']
   },
   custom_sni: optionalDomain('SNI 格式不正确，须为域名'),
-  connect_domain: optionalDomain('连接目标域名格式不正确，须为域名'),
   wg_local_ip: {
     validator: (_rule, value) => {
       if (form.protocol !== 'wireguard') return true
@@ -300,6 +442,17 @@ const columns: DataTableColumns<InboundDTO> = [
     render: (r) => r.actual_domain || r.custom_sni || (r.protocol === 'wireguard' ? '内部中转' : '-')
   },
   {
+    title: '端点',
+    key: 'endpoints',
+    width: 90,
+    render: (r) => {
+      const list = r.endpoints || []
+      if (!list.length) return '-'
+      const on = list.filter((e) => e.enabled).length
+      return `${on}/${list.length} 启用`
+    }
+  },
+  {
     title: '状态',
     key: 'enabled',
     width: 80,
@@ -345,6 +498,7 @@ async function load() {
 function openCreate() {
   editingId.value = ''
   hasExistingWGSecret.value = false
+  endpointValidationAttempted.value = false
   Object.assign(form, {
     tag: '',
     protocol: 'vless',
@@ -356,7 +510,8 @@ function openCreate() {
     service_name: '',
     domain_id: null,
     custom_sni: '',
-    connect_domain: '',
+    mode: 'packet-up',
+    endpoints: [],
     exclude_from_sub: false,
     wg_secret_key: '',
     wg_public_key: '',
@@ -371,6 +526,7 @@ function openCreate() {
 function openEdit(r: InboundDTO) {
   editingId.value = r.id
   hasExistingWGSecret.value = r.has_wg_secret_key
+  endpointValidationAttempted.value = false
   Object.assign(form, {
     tag: r.tag,
     protocol: r.protocol,
@@ -382,7 +538,8 @@ function openEdit(r: InboundDTO) {
     service_name: r.service_name,
     domain_id: r.domain_id || null,
     custom_sni: r.custom_sni,
-    connect_domain: r.connect_domain,
+    mode: normalizeXhttpMode(r.mode),
+    endpoints: endpointsFromDTO(r.endpoints),
     exclude_from_sub: r.exclude_from_sub,
     wg_secret_key: '',
     wg_public_key: r.wg_public_key,
@@ -412,6 +569,14 @@ async function save() {
   } catch {
     return
   }
+  if (form.protocol !== 'wireguard') {
+    endpointValidationAttempted.value = true
+    const errs = validateEndpoints(form.endpoints, form.transport)
+    if (errs.length) {
+      message.error(`端点第 ${errs[0].index + 1} 行：${errs[0].message}`)
+      return
+    }
+  }
   saving.value = true
   try {
     const payload = {
@@ -425,7 +590,9 @@ async function save() {
       service_name: form.service_name,
       domain_id: form.domain_id || '',
       custom_sni: form.custom_sni,
-      connect_domain: form.connect_domain,
+      mode: payloadMode(form.protocol, form.transport, form.mode),
+      endpoints:
+        form.protocol === 'wireguard' ? [] : normalizeEndpointsForSave(form.endpoints, form.transport),
       exclude_from_sub: form.exclude_from_sub,
       wg_secret_key: form.wg_secret_key,
       wg_public_key: form.wg_public_key,
