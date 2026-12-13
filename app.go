@@ -608,26 +608,6 @@ func (a *App) DeleteDomain(id string) (apiclient.DeleteResponse, error) {
 	return c.DeleteDomain(ctx, id)
 }
 
-func (a *App) ScanCerts() (apiclient.ScanCertificatesResponse, error) {
-	c, err := a.client()
-	if err != nil {
-		return apiclient.ScanCertificatesResponse{}, err
-	}
-	ctx, cancel := a.callCtx()
-	defer cancel()
-	return c.ScanCerts(ctx)
-}
-
-func (a *App) ScanImportCerts() (apiclient.ScanImportCertificatesResponse, error) {
-	c, err := a.client()
-	if err != nil {
-		return apiclient.ScanImportCertificatesResponse{}, err
-	}
-	ctx, cancel := a.callCtx()
-	defer cancel()
-	return c.ScanImportCerts(ctx)
-}
-
 func (a *App) ImportSingleCert(req apiclient.ImportCertRequest) (apiclient.DomainDTO, error) {
 	c, err := a.client()
 	if err != nil {

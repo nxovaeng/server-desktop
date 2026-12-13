@@ -310,14 +310,6 @@ export function SaveTextFile(arg1, arg2) {
   return window['go']['main']['App']['SaveTextFile'](arg1, arg2);
 }
 
-export function ScanCerts() {
-  return window['go']['main']['App']['ScanCerts']();
-}
-
-export function ScanImportCerts() {
-  return window['go']['main']['App']['ScanImportCerts']();
-}
-
 export function SetupCFTunnel(arg1) {
   return window['go']['main']['App']['SetupCFTunnel'](arg1);
 }

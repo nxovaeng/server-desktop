@@ -34,8 +34,6 @@ import type {
   PVPNStatusResponse,
   RoutingRuleDTO,
   RoutingRuleListResponse,
-  ScanCertificatesResponse,
-  ScanImportCertificatesResponse,
   SettingsDTO,
   SpeedtestStatus,
   SubscriptionNginxResponse,
@@ -213,8 +211,6 @@ interface WailsAppBinding {
   CreateDomain(req: UpsertDomainRequest): Promise<DomainDTO>
   UpdateDomain(id: string, req: UpsertDomainRequest): Promise<DomainDTO>
   DeleteDomain(id: string): Promise<DeleteResponse>
-  ScanCerts(): Promise<ScanCertificatesResponse>
-  ScanImportCerts(): Promise<ScanImportCertificatesResponse>
   ImportSingleCert(req: ImportCertRequest): Promise<DomainDTO>
   UploadDomainCert(req: UploadCertRequest): Promise<DomainDTO>
   IssueDomainCert(req: IssueCertRequest): Promise<IssueCertResponse>
@@ -418,8 +414,6 @@ const rawDesktopApi = {
   createDomain: (req: UpsertDomainRequest) => getApp().CreateDomain(req),
   updateDomain: (id: string, req: UpsertDomainRequest) => getApp().UpdateDomain(id, req),
   deleteDomain: (id: string) => getApp().DeleteDomain(id),
-  scanCerts: () => getApp().ScanCerts(),
-  scanImportCerts: () => getApp().ScanImportCerts(),
   importSingleCert: (req: ImportCertRequest) => getApp().ImportSingleCert(req),
   uploadDomainCert: (req: UploadCertRequest) => getApp().UploadDomainCert(req),
   issueDomainCert: (req: IssueCertRequest) => getApp().IssueDomainCert(req),

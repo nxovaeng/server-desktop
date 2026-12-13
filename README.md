@@ -19,7 +19,7 @@
   - **入站管理 (`InboundsView`)**：VLESS/Trojan/WireGuard 入站、UDS 与 Nginx 域名关联、本地密钥生成与 WG 客户端配置参考。
   - **出站管理 (`OutboundsView`)**：Direct / SOCKS5 / WireGuard / Trojan / VLESS / VMess 出站、分享链接及 `.conf` 解析导入、远端真连接延迟/出口 IP 测试。
   - **路由规则 (`RoutingView`)**：按优先级管理 6 类规则、一键导入预设模板、浏览远端 GeoSite / GeoIP 数据。
-  - **域名与证书 (`DomainsView`)**：Direct / CDN / Reality 域名配置、扫描远端 ACME/LE 证书并支持单条或批量导入。
+  - **域名与证书 (`DomainsView`)**：Direct / CDN / Reality 域名配置、ACME 签发与手动上传/导入证书。
   - **WireGuard 内核组网 (`WireGuardView`)**：服务启停、端口冲突与 IP 转发检测、Peer 在线握手与流量监控、`wg0.conf` 与 Xray Outbound JSON 导出/另存。
   - **系统与 Xray (`SettingsView`)**：Server 模式参数、`server_public_host`、动态 `sub_path`、Xray 校验/热重载/重启、远端重启控制面并自动重连、实时导出 `config.json`。
   - **日志与 Token (`LogsView` / `TokensView`)**：分级过滤/搜索/自动刷新与日志导出；静态 `xrp_` API Token 签发、吊销与清理。

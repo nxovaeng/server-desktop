@@ -209,34 +209,46 @@ type DomainSummaryDTO struct {
 	Enabled    bool   `json:"enabled"`
 }
 
+// InboundEndpointDTO is one preferred connect address of an inbound.
+// Mode is the client-side xhttp mode for this endpoint
+// (packet-up/stream-up/stream-one); empty for other transports.
+type InboundEndpointDTO struct {
+	ID        string `json:"id"`
+	Remark    string `json:"remark"`
+	Address   string `json:"address"`
+	Port      int    `json:"port"`
+	SNI       string `json:"sni"`
+	Host      string `json:"host"`
+	Path      string `json:"path"`
+	Mode      string `json:"mode"`
+	Enabled   bool   `json:"enabled"`
+	SortOrder int    `json:"sort_order"`
+}
+
 type InboundDTO struct {
-	ID             string            `json:"id"`
-	Tag            string            `json:"tag"`
-	Protocol       string            `json:"protocol"`
-	Transport      string            `json:"transport"`
-	Port           int               `json:"port"`
-	Listen         string            `json:"listen"`
-	DomainID       string            `json:"domain_id"`
-	Domain         *DomainSummaryDTO `json:"domain"`
-	Path           string            `json:"path"`
-	ServiceName    string            `json:"service_name"`
-	Host           string            `json:"host"`
-	Mode           string            `json:"mode"`
-	ActualDomain   string            `json:"actual_domain"`
-	CustomSNI      string            `json:"custom_sni"`
-	ConnectDomain  string            `json:"connect_domain"`
-	HasWGSecretKey bool              `json:"has_wg_secret_key"`
-	WGPublicKey    string            `json:"wg_public_key"`
-	WGPeerPubKey   string            `json:"wg_peer_pub_key"`
-	WGMTU          int               `json:"wg_mtu"`
-	WGLocalIP      string            `json:"wg_local_ip"`
-	ExcludeFromSub bool              `json:"exclude_from_sub"`
-	Enabled        bool              `json:"enabled"`
-	UseUDS         bool              `json:"use_uds"`
-	SocketPath     string            `json:"socket_path"`
-	Remark         string            `json:"remark"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
+	ID             string               `json:"id"`
+	Tag            string               `json:"tag"`
+	Protocol       string               `json:"protocol"`
+	Transport      string               `json:"transport"`
+	Port           int                  `json:"port"`
+	DomainID       string               `json:"domain_id"`
+	Domain         *DomainSummaryDTO    `json:"domain"`
+	Path           string               `json:"path"`
+	ServiceName    string               `json:"service_name"`
+	Host           string               `json:"host"`
+	ActualDomain   string               `json:"actual_domain"`
+	CustomSNI      string               `json:"custom_sni"`
+	Endpoints      []InboundEndpointDTO `json:"endpoints"`
+	HasWGSecretKey bool                 `json:"has_wg_secret_key"`
+	WGPublicKey    string               `json:"wg_public_key"`
+	WGPeerPubKey   string               `json:"wg_peer_pub_key"`
+	WGMTU          int                  `json:"wg_mtu"`
+	WGLocalIP      string               `json:"wg_local_ip"`
+	ExcludeFromSub bool                 `json:"exclude_from_sub"`
+	Enabled        bool                 `json:"enabled"`
+	Remark         string               `json:"remark"`
+	CreatedAt      time.Time            `json:"created_at"`
+	UpdatedAt      time.Time            `json:"updated_at"`
 }
 
 type InboundListResponse struct {
@@ -245,29 +257,26 @@ type InboundListResponse struct {
 }
 
 type UpsertInboundRequest struct {
-	Tag            string `json:"tag,omitempty"`
-	Protocol       string `json:"protocol,omitempty"`
-	Transport      string `json:"transport,omitempty"`
-	Port           int    `json:"port,omitempty"`
-	Listen         string `json:"listen,omitempty"`
-	DomainID       string `json:"domain_id,omitempty"`
-	Path           string `json:"path,omitempty"`
-	ServiceName    string `json:"service_name,omitempty"`
-	Host           string `json:"host,omitempty"`
-	Mode           string `json:"mode,omitempty"`
-	CustomSNI      string `json:"custom_sni,omitempty"`
-	ConnectDomain  string `json:"connect_domain,omitempty"`
-	WGSecretKey    string `json:"wg_secret_key,omitempty"`
-	WGPublicKey    string `json:"wg_public_key,omitempty"`
-	WGPeerPubKey   string `json:"wg_peer_pub_key,omitempty"`
-	WGMTU          int    `json:"wg_mtu,omitempty"`
-	WGLocalIP      string `json:"wg_local_ip,omitempty"`
-	ExcludeFromSub bool   `json:"exclude_from_sub"`
-	UseUDS         *bool  `json:"use_uds,omitempty"`
-	Enabled        *bool  `json:"enabled,omitempty"`
-	RandomPort     bool   `json:"random_port,omitempty"`
-	RandomPath     bool   `json:"random_path,omitempty"`
-	Remark         string `json:"remark,omitempty"`
+	Tag            string               `json:"tag,omitempty"`
+	Protocol       string               `json:"protocol,omitempty"`
+	Transport      string               `json:"transport,omitempty"`
+	Port           int                  `json:"port,omitempty"`
+	DomainID       string               `json:"domain_id,omitempty"`
+	Path           string               `json:"path,omitempty"`
+	ServiceName    string               `json:"service_name,omitempty"`
+	Host           string               `json:"host,omitempty"`
+	CustomSNI      string               `json:"custom_sni,omitempty"`
+	Endpoints      []InboundEndpointDTO `json:"endpoints"`
+	WGSecretKey    string               `json:"wg_secret_key,omitempty"`
+	WGPublicKey    string               `json:"wg_public_key,omitempty"`
+	WGPeerPubKey   string               `json:"wg_peer_pub_key,omitempty"`
+	WGMTU          int                  `json:"wg_mtu,omitempty"`
+	WGLocalIP      string               `json:"wg_local_ip,omitempty"`
+	ExcludeFromSub bool                 `json:"exclude_from_sub"`
+	Enabled        *bool                `json:"enabled,omitempty"`
+	RandomPort     bool                 `json:"random_port,omitempty"`
+	RandomPath     bool                 `json:"random_path,omitempty"`
+	Remark         string               `json:"remark,omitempty"`
 }
 
 type InboundWGClientConfigResponse struct {
@@ -482,34 +491,6 @@ type UpsertDomainRequest struct {
 	CertPath   string `json:"cert_path,omitempty"`
 	KeyPath    string `json:"key_path,omitempty"`
 	Enabled    *bool  `json:"enabled,omitempty"`
-}
-
-type CertificateInfo struct {
-	Domain       string    `json:"domain"`
-	Domains      []string  `json:"domains"`
-	CertPath     string    `json:"cert_path"`
-	KeyPath      string    `json:"key_path"`
-	ExpiryDate   time.Time `json:"expiry_date"`
-	DaysToExpiry int       `json:"days_to_expiry"`
-	Status       string    `json:"status"`
-	Issuer       string    `json:"issuer"`
-	IsWildcard   bool      `json:"is_wildcard"`
-	Exists       bool      `json:"exists"`
-}
-
-type ScanCertificatesResponse struct {
-	CertDir      string            `json:"cert_dir"`
-	Certificates []CertificateInfo `json:"certificates"`
-	Count        int               `json:"count"`
-}
-
-type ScanImportCertificatesResponse struct {
-	CertDir       string      `json:"cert_dir"`
-	ImportedCount int         `json:"imported_count"`
-	UpdatedCount  int         `json:"updated_count"`
-	SkippedCount  int         `json:"skipped_count"`
-	Errors        []string    `json:"errors"`
-	Domains       []DomainDTO `json:"domains"`
 }
 
 type ImportCertRequest struct {

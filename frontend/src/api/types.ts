@@ -192,13 +192,13 @@ export interface UpdateUserRequest {
 
 export type InboundProtocol = 'vless' | 'trojan' | 'wireguard'
 export type InboundTransport = 'xhttp' | 'grpc' | 'ws' | 'raw'
-// xhttp mode 只允许两档：packet-up（默认，CDN 稳定档）/ stream-up（低延迟档）
-export type XhttpMode = 'packet-up' | 'stream-up'
+// xhttp mode 由客户端按 endpoint 选择：packet-up（默认，CDN 用）/ stream-up / stream-one（直连可用）；服务端恒 auto 全接受
+export type XhttpMode = 'packet-up' | 'stream-up' | 'stream-one'
 export type DomainType = 'direct' | 'cdn'
 
 // 入站连接端点（多优选域名）：Create/Update 整表替换，Get/List 返回。
 // sni/host/path 为空表示继承入站级配置；grpc 入站 path 必须为空
-// （serviceName 不能按域名覆盖，后端保存即拒）。
+// （serviceName 不能按域名覆盖，后端保存即拒）。mode 仅 xhttp 端点可填。
 export interface InboundEndpointDTO {
   remark: string
   address: string
@@ -206,6 +206,7 @@ export interface InboundEndpointDTO {
   sni: string
   host: string
   path: string
+  mode: XhttpMode | ''
   enabled: boolean
   sort_order: number
 }
@@ -224,13 +225,11 @@ export interface InboundDTO {
   protocol: InboundProtocol
   transport: InboundTransport
   port: number
-  listen: string
   domain_id: string
   domain: DomainSummaryDTO | null
   path: string
   service_name: string
   host: string
-  mode: XhttpMode | ''
   actual_domain: string
   custom_sni: string
   endpoints: InboundEndpointDTO[]
@@ -241,8 +240,6 @@ export interface InboundDTO {
   wg_local_ip: string
   exclude_from_sub: boolean
   enabled: boolean
-  use_uds: boolean
-  socket_path: string
   remark: string
   created_at: string
   updated_at: string
@@ -258,12 +255,10 @@ export interface UpsertInboundRequest {
   protocol?: InboundProtocol
   transport?: InboundTransport
   port?: number
-  listen?: string
   domain_id?: string
   path?: string
   service_name?: string
   host?: string
-  mode?: XhttpMode | ''
   custom_sni?: string
   endpoints?: InboundEndpointDTO[]
   wg_secret_key?: string
@@ -272,7 +267,6 @@ export interface UpsertInboundRequest {
   wg_mtu?: number
   wg_local_ip?: string
   exclude_from_sub?: boolean
-  use_uds?: boolean | null
   enabled?: boolean | null
   random_port?: boolean
   random_path?: boolean
@@ -494,34 +488,6 @@ export interface UpsertDomainRequest {
   cert_path?: string
   key_path?: string
   enabled?: boolean | null
-}
-
-export interface CertificateInfo {
-  domain: string
-  domains: string[]
-  cert_path: string
-  key_path: string
-  expiry_date: string
-  days_to_expiry: number
-  status: 'valid' | 'expiring_soon' | 'expired' | 'unknown'
-  issuer: string
-  is_wildcard: boolean
-  exists: boolean
-}
-
-export interface ScanCertificatesResponse {
-  cert_dir: string
-  certificates: CertificateInfo[]
-  count: number
-}
-
-export interface ScanImportCertificatesResponse {
-  cert_dir: string
-  imported_count: number
-  updated_count: number
-  skipped_count: number
-  errors: string[]
-  domains: DomainDTO[]
 }
 
 export interface ImportCertRequest {

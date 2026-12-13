@@ -4,9 +4,6 @@
       <h2 class="text-xl font-semibold">域名与证书管理</h2>
       <div class="flex gap-2 flex-wrap">
         <n-button size="small" @click="load" :disabled="!conn.status.connected">刷新</n-button>
-        <n-button size="small" secondary :disabled="!conn.status.connected" :loading="scanning" @click="openScanModal">
-          扫描本地证书
-        </n-button>
         <n-button size="small" secondary :disabled="!conn.status.connected" @click="openUploadModal">
           上传证书 (PEM)
         </n-button>
@@ -66,28 +63,6 @@
           <n-button size="small" type="primary" :loading="saving" @click="save">保存</n-button>
         </div>
       </template>
-    </n-modal>
-
-    <n-modal v-model:show="showScanModal" preset="card" title="扫描服务器证书" class="w-[760px]">
-      <div v-if="scanResult" class="space-y-3">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <div class="text-xs text-muted">
-            扫描目录：<span class="mono text-strong">{{ scanResult.cert_dir }}</span> · 发现 {{ scanResult.count }} 组证书
-          </div>
-          <n-button
-            size="small"
-            type="primary"
-            secondary
-            :disabled="scanResult.count === 0"
-            :loading="batchImporting"
-            @click="batchImportCerts"
-          >
-            一键全部导入 / 更新
-          </n-button>
-        </div>
-
-        <n-data-table :columns="scanColumns" :data="scanResult.certificates" size="small" :max-height="380" />
-      </div>
     </n-modal>
 
     <n-modal v-model:show="showUploadModal" preset="card" title="上传 TLS 证书与私钥 (PEM)" class="w-[660px]">
@@ -278,12 +253,7 @@
 import { h, onMounted, reactive, ref, watch } from 'vue'
 import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { desktopApi, formatError } from '@/api/client'
-import type {
-  CertificateInfo,
-  DomainDTO,
-  DomainType,
-  ScanCertificatesResponse
-} from '@/api/types'
+import type { DomainDTO, DomainType } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -292,15 +262,9 @@ const message = useMessage()
 const domains = ref<DomainDTO[]>([])
 const loading = ref(false)
 const saving = ref(false)
-const scanning = ref(false)
-const batchImporting = ref(false)
-const importingPath = ref('')
 
 const showModal = ref(false)
 const editingId = ref('')
-
-const showScanModal = ref(false)
-const scanResult = ref<ScanCertificatesResponse | null>(null)
 
 const showUploadModal = ref(false)
 const uploading = ref(false)
@@ -440,52 +404,6 @@ const columns: DataTableColumns<DomainDTO> = [
   }
 ]
 
-const scanColumns: DataTableColumns<CertificateInfo> = [
-  {
-    title: '域名',
-    key: 'domain',
-    width: 190,
-    render: (c) =>
-      h(NSpace, { size: 4, align: 'center' }, () => [
-        h('span', { class: 'mono' }, c.domain),
-        c.is_wildcard ? h(NTag, { size: 'tiny', type: 'info' }, () => '通配符') : null
-      ])
-  },
-  {
-    title: '有效期',
-    key: 'status',
-    width: 150,
-    render: (c) => {
-      const t = c.status === 'valid' ? 'success' : c.status === 'expiring_soon' ? 'warning' : 'error'
-      return h(NTag, { size: 'tiny', type: t }, () => `${c.days_to_expiry} 天 (${c.expiry_date.slice(0, 10)})`)
-    }
-  },
-  { title: '签发者', key: 'issuer', width: 140, ellipsis: { tooltip: true } },
-  {
-    title: '证书路径',
-    key: 'cert_path',
-    ellipsis: { tooltip: true },
-    render: (c) => h('span', { class: 'mono text-xs' }, c.cert_path)
-  },
-  {
-    title: '操作',
-    key: 'op',
-    width: 95,
-    render: (c) =>
-      h(
-        NButton,
-        {
-          size: 'tiny',
-          type: 'primary',
-          secondary: true,
-          loading: importingPath.value === c.cert_path,
-          onClick: () => importOneCert(c)
-        },
-        () => '导入'
-      )
-  }
-]
-
 async function load() {
   if (!conn.status.connected) return
   loading.value = true
@@ -579,54 +497,6 @@ async function remove(id: string) {
     await load()
   } catch (err) {
     message.error('删除失败: ' + formatError(err))
-  }
-}
-
-async function openScanModal() {
-  scanning.value = true
-  try {
-    scanResult.value = await desktopApi.scanCerts()
-    showScanModal.value = true
-  } catch (err) {
-    message.error('扫描证书失败: ' + formatError(err))
-  } finally {
-    scanning.value = false
-  }
-}
-
-async function importOneCert(c: CertificateInfo) {
-  importingPath.value = c.cert_path
-  try {
-    const targetDomain = c.domains.find((d) => d.startsWith('*.')) || c.domain
-    await desktopApi.importSingleCert({
-      domain: targetDomain,
-      cert_path: c.cert_path,
-      key_path: c.key_path
-    })
-    message.success(`证书 ${targetDomain} 已导入`)
-    await load()
-  } catch (err) {
-    message.error('导入证书失败: ' + formatError(err))
-  } finally {
-    importingPath.value = ''
-  }
-}
-
-async function batchImportCerts() {
-  batchImporting.value = true
-  try {
-    const res = await desktopApi.scanImportCerts()
-    domains.value = res.domains
-    if (res.errors.length > 0) {
-      message.warning(`导入 ${res.imported_count} 个，更新 ${res.updated_count} 个，跳过 ${res.skipped_count} 个，错误 ${res.errors.length} 个`)
-    } else {
-      message.success(`导入 ${res.imported_count} 个，更新 ${res.updated_count} 个，跳过 ${res.skipped_count} 个`)
-    }
-    showScanModal.value = false
-  } catch (err) {
-    message.error('批量导入失败: ' + formatError(err))
-  } finally {
-    batchImporting.value = false
   }
 }
 

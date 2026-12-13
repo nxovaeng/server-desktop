@@ -190,55 +190,6 @@ export namespace apiclient {
 	    }
 	}
 	
-	export class CertificateInfo {
-	    domain: string;
-	    domains: string[];
-	    cert_path: string;
-	    key_path: string;
-	    // Go type: time
-	    expiry_date: any;
-	    days_to_expiry: number;
-	    status: string;
-	    issuer: string;
-	    is_wildcard: boolean;
-	    exists: boolean;
-	
-	    static createFrom(source: any = {}) {
-	        return new CertificateInfo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.domain = source["domain"];
-	        this.domains = source["domains"];
-	        this.cert_path = source["cert_path"];
-	        this.key_path = source["key_path"];
-	        this.expiry_date = this.convertValues(source["expiry_date"], null);
-	        this.days_to_expiry = source["days_to_expiry"];
-	        this.status = source["status"];
-	        this.issuer = source["issuer"];
-	        this.is_wildcard = source["is_wildcard"];
-	        this.exists = source["exists"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 	export class CreateTokenRequest {
 	    name: string;
 	    expires_days?: number;
@@ -732,22 +683,50 @@ export namespace apiclient {
 		    return a;
 		}
 	}
+	export class InboundEndpointDTO {
+	    id: string;
+	    remark: string;
+	    address: string;
+	    port: number;
+	    sni: string;
+	    host: string;
+	    path: string;
+	    mode: string;
+	    enabled: boolean;
+	    sort_order: number;
+
+	    static createFrom(source: any = {}) {
+	        return new InboundEndpointDTO(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.remark = source["remark"];
+	        this.address = source["address"];
+	        this.port = source["port"];
+	        this.sni = source["sni"];
+	        this.host = source["host"];
+	        this.path = source["path"];
+	        this.mode = source["mode"];
+	        this.enabled = source["enabled"];
+	        this.sort_order = source["sort_order"];
+	    }
+	}
 	export class InboundDTO {
 	    id: string;
 	    tag: string;
 	    protocol: string;
 	    transport: string;
 	    port: number;
-	    listen: string;
 	    domain_id: string;
 	    domain?: DomainSummaryDTO;
 	    path: string;
 	    service_name: string;
 	    host: string;
-	    mode: string;
 	    actual_domain: string;
 	    custom_sni: string;
-	    connect_domain: string;
+	    endpoints: InboundEndpointDTO[];
 	    has_wg_secret_key: boolean;
 	    wg_public_key: string;
 	    wg_peer_pub_key: string;
@@ -755,8 +734,6 @@ export namespace apiclient {
 	    wg_local_ip: string;
 	    exclude_from_sub: boolean;
 	    enabled: boolean;
-	    use_uds: boolean;
-	    socket_path: string;
 	    remark: string;
 	    // Go type: time
 	    created_at: any;
@@ -774,16 +751,14 @@ export namespace apiclient {
 	        this.protocol = source["protocol"];
 	        this.transport = source["transport"];
 	        this.port = source["port"];
-	        this.listen = source["listen"];
 	        this.domain_id = source["domain_id"];
 	        this.domain = this.convertValues(source["domain"], DomainSummaryDTO);
 	        this.path = source["path"];
 	        this.service_name = source["service_name"];
 	        this.host = source["host"];
-	        this.mode = source["mode"];
 	        this.actual_domain = source["actual_domain"];
 	        this.custom_sni = source["custom_sni"];
-	        this.connect_domain = source["connect_domain"];
+	        this.endpoints = this.convertValues(source["endpoints"], InboundEndpointDTO);
 	        this.has_wg_secret_key = source["has_wg_secret_key"];
 	        this.wg_public_key = source["wg_public_key"];
 	        this.wg_peer_pub_key = source["wg_peer_pub_key"];
@@ -791,8 +766,6 @@ export namespace apiclient {
 	        this.wg_local_ip = source["wg_local_ip"];
 	        this.exclude_from_sub = source["exclude_from_sub"];
 	        this.enabled = source["enabled"];
-	        this.use_uds = source["use_uds"];
-	        this.socket_path = source["socket_path"];
 	        this.remark = source["remark"];
 	        this.created_at = this.convertValues(source["created_at"], null);
 	        this.updated_at = this.convertValues(source["updated_at"], null);
@@ -1444,80 +1417,6 @@ export namespace apiclient {
 		    return a;
 		}
 	}
-	export class ScanCertificatesResponse {
-	    cert_dir: string;
-	    certificates: CertificateInfo[];
-	    count: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new ScanCertificatesResponse(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.cert_dir = source["cert_dir"];
-	        this.certificates = this.convertValues(source["certificates"], CertificateInfo);
-	        this.count = source["count"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class ScanImportCertificatesResponse {
-	    cert_dir: string;
-	    imported_count: number;
-	    updated_count: number;
-	    skipped_count: number;
-	    errors: string[];
-	    domains: DomainDTO[];
-	
-	    static createFrom(source: any = {}) {
-	        return new ScanImportCertificatesResponse(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.cert_dir = source["cert_dir"];
-	        this.imported_count = source["imported_count"];
-	        this.updated_count = source["updated_count"];
-	        this.skipped_count = source["skipped_count"];
-	        this.errors = source["errors"];
-	        this.domains = this.convertValues(source["domains"], DomainDTO);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 	export class SettingsDTO {
 	    panel_title: string;
 	    sub_domain: string;
@@ -1830,21 +1729,18 @@ export namespace apiclient {
 	    protocol?: string;
 	    transport?: string;
 	    port?: number;
-	    listen?: string;
 	    domain_id?: string;
 	    path?: string;
 	    service_name?: string;
 	    host?: string;
-	    mode?: string;
 	    custom_sni?: string;
-	    connect_domain?: string;
+	    endpoints: InboundEndpointDTO[];
 	    wg_secret_key?: string;
 	    wg_public_key?: string;
 	    wg_peer_pub_key?: string;
 	    wg_mtu?: number;
 	    wg_local_ip?: string;
 	    exclude_from_sub: boolean;
-	    use_uds?: boolean;
 	    enabled?: boolean;
 	    random_port?: boolean;
 	    random_path?: boolean;
@@ -1860,26 +1756,41 @@ export namespace apiclient {
 	        this.protocol = source["protocol"];
 	        this.transport = source["transport"];
 	        this.port = source["port"];
-	        this.listen = source["listen"];
 	        this.domain_id = source["domain_id"];
 	        this.path = source["path"];
 	        this.service_name = source["service_name"];
 	        this.host = source["host"];
-	        this.mode = source["mode"];
 	        this.custom_sni = source["custom_sni"];
-	        this.connect_domain = source["connect_domain"];
+	        this.endpoints = this.convertValues(source["endpoints"], InboundEndpointDTO);
 	        this.wg_secret_key = source["wg_secret_key"];
 	        this.wg_public_key = source["wg_public_key"];
 	        this.wg_peer_pub_key = source["wg_peer_pub_key"];
 	        this.wg_mtu = source["wg_mtu"];
 	        this.wg_local_ip = source["wg_local_ip"];
 	        this.exclude_from_sub = source["exclude_from_sub"];
-	        this.use_uds = source["use_uds"];
 	        this.enabled = source["enabled"];
 	        this.random_port = source["random_port"];
 	        this.random_path = source["random_path"];
 	        this.remark = source["remark"];
 	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class UpsertOutboundRequest {
 	    tag?: string;

@@ -368,12 +368,6 @@ func (c *Client) UpdateDomain(ctx context.Context, id string, req UpsertDomainRe
 func (c *Client) DeleteDomain(ctx context.Context, id string) (DeleteResponse, error) {
 	return doEnvelope[DeleteResponse](ctx, c, http.MethodDelete, "/api/v1/domains/"+url.PathEscape(id), nil)
 }
-func (c *Client) ScanCerts(ctx context.Context) (ScanCertificatesResponse, error) {
-	return doEnvelope[ScanCertificatesResponse](ctx, c, http.MethodGet, "/api/v1/domains/scan-certs", nil)
-}
-func (c *Client) ScanImportCerts(ctx context.Context) (ScanImportCertificatesResponse, error) {
-	return doEnvelope[ScanImportCertificatesResponse](ctx, c, http.MethodPost, "/api/v1/domains/scan-import", nil)
-}
 func (c *Client) ImportSingleCert(ctx context.Context, req ImportCertRequest) (DomainDTO, error) {
 	return doEnvelope[DomainDTO](ctx, c, http.MethodPost, "/api/v1/domains/import-cert", req)
 }

@@ -160,10 +160,6 @@ export function SaveProfile(arg1:store.ServerProfile,arg2:store.ProfileSecrets):
 
 export function SaveTextFile(arg1:string,arg2:string):Promise<string>;
 
-export function ScanCerts():Promise<apiclient.ScanCertificatesResponse>;
-
-export function ScanImportCerts():Promise<apiclient.ScanImportCertificatesResponse>;
-
 export function SetupCFTunnel(arg1:string):Promise<apiclient.CFTunnelActionResponse>;
 
 export function SetupWGEnv():Promise<apiclient.WGSetupEnvResponse>;

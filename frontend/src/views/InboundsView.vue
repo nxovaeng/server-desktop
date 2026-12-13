@@ -14,7 +14,7 @@
 
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑入站' : '新增入站'" class="w-[780px] max-w-[95vw]">
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="120" size="small">
-        <!-- 预设仅新建时显示：编辑时点选会覆盖现有 protocol/transport/mode，易误触 -->
+        <!-- 预设仅新建时显示：编辑时点选会覆盖现有 protocol/transport，易误触 -->
         <n-form-item v-if="!editingId" label="CDN 预设">
           <div class="flex flex-wrap gap-2">
             <n-button
@@ -43,13 +43,15 @@
         </n-form-item>
 
         <template v-if="form.protocol !== 'wireguard'">
-          <n-form-item label="监听方式">
-            <n-switch v-model:value="form.use_uds" />
-            <span class="text-xs text-muted ml-2">{{ form.use_uds ? 'UDS 内存套接字 (推荐)' : 'TCP 本地端口' }}</span>
-          </n-form-item>
-          <n-form-item v-if="!form.use_uds" label="TCP 端口" path="port">
+          <n-form-item label="TCP 端口" path="port">
             <div class="flex gap-2 w-full">
-              <n-input-number v-model:value="form.port" :min="0" :max="65535" class="flex-1" placeholder="0 自动生成" />
+              <n-input-number
+                v-model:value="form.port"
+                :min="0"
+                :max="65535"
+                class="flex-1"
+                placeholder="0 自动分配（回环 127.0.0.1 监听）"
+              />
               <n-button size="small" @click="form.port = Math.floor(Math.random() * 50000) + 10000">随机</n-button>
             </div>
           </n-form-item>
@@ -63,15 +65,12 @@
               ]"
             />
           </n-form-item>
-          <n-form-item v-if="form.transport === 'xhttp'" label="XHTTP Mode">
-            <div class="w-full">
-              <n-select v-model:value="form.mode" :options="XHTTP_MODES" />
-              <div class="text-xs text-muted mt-1">{{ XHTTP_MODES.find((m) => m.value === form.mode)?.hint }}</div>
-            </div>
-          </n-form-item>
           <n-form-item v-if="form.transport !== 'grpc'" label="路径" path="path">
             <div class="flex gap-2 w-full">
-              <n-input v-model:value="form.path" placeholder="留空自动生成随机路径" />
+              <n-input
+              v-model:value="form.path"
+              :placeholder="form.transport === 'xhttp' ? '/x/ 留空随机生成（固定前缀 /x/，填 abc 也会归一为 /x/abc）' : '留空自动生成随机路径'"
+            />
               <n-button size="small" @click="randomPath">随机</n-button>
             </div>
           </n-form-item>
@@ -90,7 +89,8 @@
                 <li>域名开橙云（Proxied）</li>
                 <li>开启 HTTP/2 to origin（回源 HTTP/2）</li>
                 <li v-if="form.transport === 'grpc'">开启 gRPC（Network → gRPC）</li>
-                <li>路径前缀缓存规则设为 Bypass（Cache Rules）</li>
+                <li v-if="form.transport === 'xhttp'">Cache Rules 按 /x/ 前缀匹配设为 Bypass 禁缓存（xhttp path 固定 /x/ 前缀）</li>
+                <li v-else>路径前缀缓存规则设为 Bypass（Cache Rules）</li>
                 <li>回源 Host / SNI 与下方端点条目一致</li>
               </ul>
             </n-alert>
@@ -101,7 +101,7 @@
           <n-form-item label="连接端点">
             <div class="w-full space-y-2">
               <div class="text-xs text-muted">
-                多优选域名/地址，订阅按启用条目逐条展开；不添加则按关联域名/SNI 生成单条。SNI/Host/路径留空=继承入站配置。
+                多优选域名/地址，订阅按启用条目逐条展开；不添加则按关联域名/SNI 生成单条（packet-up）。SNI/Host/路径留空=继承入站配置；xhttp 的 mode 按条目选，CDN 条目用 packet-up、直连条目可用 stream-up/stream-one。
               </div>
               <div
                 v-for="(ep, i) in form.endpoints"
@@ -146,10 +146,16 @@
                   <n-input
                     v-model:value="ep.path"
                     :disabled="form.transport === 'grpc'"
-                    :placeholder="form.transport === 'grpc' ? 'gRPC 共用 ServiceName' : '路径（空=继承）'"
+                    :placeholder="form.transport === 'grpc' ? 'gRPC 共用 ServiceName' : form.transport === 'xhttp' ? '路径 /x/ 前缀（空=继承）' : '路径（空=继承）'"
                     class="flex-1"
                     :status="endpointFieldStatus(i, 'path')"
                   />
+                </div>
+                <div v-if="form.transport === 'xhttp'" class="flex items-center gap-2">
+                  <n-select v-model:value="ep.mode" :options="XHTTP_MODES" class="w-[220px]" />
+                  <span class="text-xs text-muted">
+                    {{ XHTTP_MODES.find((m) => m.value === ep.mode)?.hint }}
+                  </span>
                 </div>
                 <div v-if="form.transport === 'grpc'" class="text-xs text-muted">
                   gRPC 端点不支持覆盖路径，多域名共用上方 ServiceName。
@@ -167,7 +173,7 @@
         <template v-else>
           <n-form-item label="UDP 监听端口" path="port">
             <div class="flex gap-2 w-full">
-              <n-input-number v-model:value="form.port" :min="0" :max="65535" class="flex-1" />
+              <n-input-number v-model:value="form.port" :min="0" :max="65535" class="flex-1" placeholder="0 自动分配（双栈 UDP 监听）" />
               <n-button size="small" @click="form.port = Math.floor(Math.random() * 10000) + 51820">随机</n-button>
             </div>
           </n-form-item>
@@ -233,19 +239,17 @@ import type {
   InboundEndpointDTO,
   InboundProtocol,
   InboundTransport,
-  InboundWGClientConfigResponse,
-  XhttpMode
+  InboundWGClientConfigResponse
 } from '@/api/types'
 import { isCIDR, isDomain, isPort, isWGKey } from '@/utils/formValidators'
 import {
   INBOUND_PRESETS,
   XHTTP_MODES,
+  XHTTP_PATH_PREFIX,
   applyInboundPreset,
   emptyEndpoint,
   endpointsFromDTO,
   normalizeEndpointsForSave,
-  normalizeXhttpMode,
-  payloadMode,
   validateEndpoints,
   type EndpointFieldError,
   type InboundPreset
@@ -271,13 +275,11 @@ const form = reactive({
   protocol: 'vless' as InboundProtocol,
   transport: 'xhttp' as InboundTransport,
   port: 0,
-  use_uds: true,
   path: '',
   host: '',
   service_name: '',
   domain_id: '' as string | null,
   custom_sni: '',
-  mode: 'packet-up' as XhttpMode,
   endpoints: [] as InboundEndpointDTO[],
   exclude_from_sub: false,
   wg_secret_key: '',
@@ -294,12 +296,9 @@ const domainOptions = computed(() =>
 
 const selectedDomain = computed(() => domains.value.find((d) => d.id === form.domain_id) || null)
 
-// 当前 protocol/transport/mode 恰好命中某档预设时高亮（手动改字段后自动取消高亮）
+// 当前 protocol/transport 恰好命中某档预设时高亮（手动改字段后自动取消高亮）
 const activePresetKey = computed(
-  () =>
-    INBOUND_PRESETS.find(
-      (p) => p.protocol === form.protocol && p.transport === form.transport && p.mode === form.mode
-    )?.key || ''
+  () => INBOUND_PRESETS.find((p) => p.protocol === form.protocol && p.transport === form.transport)?.key || ''
 )
 
 function applyPreset(p: InboundPreset) {
@@ -361,14 +360,12 @@ const rules: FormRules = {
   },
   port: {
     validator: (_rule, value) => {
-      // UDS 模式不监听 TCP 端口，不校验
-      if (form.protocol !== 'wireguard' && form.use_uds) return true
       const n = Number(value)
+      // 0 表示自动分配（后端避开已有入站与 api_port）；手动端口与已有入站重复会被后端拒绝
       if (form.protocol === 'wireguard') {
-        return isPort(n, 1, 65535) || new Error('WireGuard UDP 监听端口需为 1-65535 的整数')
+        return isPort(n, 0, 65535) || new Error('WireGuard UDP 监听端口需为 0-65535 的整数（0 表示自动分配）')
       }
-      // 非 WG 的 TCP 端口：0 表示自动生成
-      return isPort(n, 0, 65535) || new Error('TCP 端口需为 0-65535 的整数（0 表示自动生成）')
+      return isPort(n, 0, 65535) || new Error('TCP 端口需为 0-65535 的整数（0 表示自动分配）')
     },
     trigger: ['blur', 'change']
   },
@@ -377,6 +374,8 @@ const rules: FormRules = {
       if (form.protocol === 'wireguard' || form.transport === 'grpc') return true
       const v = String(value || '').trim()
       if (!v) return true
+      // xhttp 后端归一化到固定 /x/ 前缀，允许不带 / 输入。
+      if (form.transport === 'xhttp') return !/[\s#\\]/.test(v) || new Error('路径含非法字符')
       return v.startsWith('/') || new Error('路径须以 / 开头')
     },
     trigger: ['blur', 'input']
@@ -434,7 +433,7 @@ const columns: DataTableColumns<InboundDTO> = [
   {
     title: '监听目标',
     key: 'listen',
-    render: (r) => (r.use_uds ? r.socket_path : `${r.listen}:${r.port}`)
+    render: (r) => (r.protocol === 'wireguard' ? `UDP [::]:${r.port}` : `127.0.0.1:${r.port}`)
   },
   {
     title: '域名 / SNI',
@@ -504,13 +503,11 @@ function openCreate() {
     protocol: 'vless',
     transport: 'xhttp',
     port: 0,
-    use_uds: true,
     path: '',
     host: '',
     service_name: '',
     domain_id: null,
     custom_sni: '',
-    mode: 'packet-up',
     endpoints: [],
     exclude_from_sub: false,
     wg_secret_key: '',
@@ -532,13 +529,11 @@ function openEdit(r: InboundDTO) {
     protocol: r.protocol,
     transport: r.transport,
     port: r.port,
-    use_uds: r.use_uds,
     path: r.path,
     host: r.host,
     service_name: r.service_name,
     domain_id: r.domain_id || null,
     custom_sni: r.custom_sni,
-    mode: normalizeXhttpMode(r.mode),
     endpoints: endpointsFromDTO(r.endpoints),
     exclude_from_sub: r.exclude_from_sub,
     wg_secret_key: '',
@@ -552,6 +547,12 @@ function openEdit(r: InboundDTO) {
 }
 
 function randomPath() {
+  if (form.transport === 'xhttp') {
+    const bytes = new Uint8Array(4)
+    crypto.getRandomValues(bytes)
+    form.path = XHTTP_PATH_PREFIX + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    return
+  }
   const bytes = new Uint8Array(8)
   crypto.getRandomValues(bytes)
   form.path = '/' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -584,13 +585,11 @@ async function save() {
       protocol: form.protocol,
       transport: form.protocol === 'wireguard' ? 'raw' : form.transport,
       port: form.port,
-      use_uds: form.use_uds,
       path: form.path,
       host: form.host,
       service_name: form.service_name,
       domain_id: form.domain_id || '',
       custom_sni: form.custom_sni,
-      mode: payloadMode(form.protocol, form.transport, form.mode),
       endpoints:
         form.protocol === 'wireguard' ? [] : normalizeEndpointsForSave(form.endpoints, form.transport),
       exclude_from_sub: form.exclude_from_sub,
