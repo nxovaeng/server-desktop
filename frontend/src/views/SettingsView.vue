@@ -163,7 +163,7 @@
                       强制应用并更新
                     </n-button>
                   </template>
-                  强制重写 /usr/local/etc/xray/config.json 并重新校验、重启 Xray 进程，同时全量同步并重载 Nginx 反代配置（绕过无变更脏检查）。适用于入站 Tag 变更后 UDS sock 路径不同步或 Nginx 502 等异常情况。确认执行？
+                  强制重写 /usr/local/etc/xray/config.json 并重新校验、重启 Xray 进程，同时全量同步并重载 Nginx 反代配置（绕过无变更脏检查）。适用于入站 Tag/端口变更后 Nginx stream SNI 路由不同步或 502 等异常情况。确认执行？
                 </n-popconfirm>
 
                 <n-button
@@ -192,7 +192,7 @@
                 <div class="space-y-1">
                   <div><strong>说明：</strong></div>
                   <div>• <strong>校验并应用</strong>：校验通过后原子写入生产配置并重启 Xray，无变更时跳过（不碰磁盘与 Nginx）。</div>
-                  <div>• <strong>强制应用并更新</strong>：跳过脏检查，强制重写 config.json、重启 Xray，并<strong>全量重新生成与重载 Nginx 反代配置</strong>（一键修复入站标签修改后 socket 路径不一致或 502 问题）。</div>
+                  <div>• <strong>强制应用并更新</strong>：跳过脏检查，强制重写 config.json、重启 Xray，并<strong>全量重新生成与重载 Nginx 反代配置</strong>（一键修复入站标签/端口修改后 stream SNI 路由不一致或 502 问题）。</div>
                   <div>• <strong>仅重启 Xray 进程</strong>：仅重启 systemd xray 单元，不重新从数据库生成配置。</div>
                 </div>
               </n-alert>
@@ -273,7 +273,7 @@
                 </div>
               </div>
               <n-alert type="info" size="small">
-                生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。如与订阅或入站共用同一域名，会自动合并于同一份 Nginx 站点配置。
+                生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。该域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与订阅域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
               <div v-if="apiNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ apiNginxResult }}
@@ -319,7 +319,7 @@
                 </div>
               </div>
               <n-alert type="info" size="small">
-                仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；会自动从「域名证书管理」中精确匹配或通配符匹配 TLS 证书。如订阅域名同时绑定了 Xray 入站，也会自动合并保留于同一份站点配置中。
+                仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；会自动从「域名证书管理」中精确匹配或通配符匹配 TLS 证书。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
               <div v-if="subNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ subNginxResult }}
