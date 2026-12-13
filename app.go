@@ -872,7 +872,7 @@ func (a *App) GetLogs(serviceName string, lines int) (apiclient.LogsResponse, er
 }
 
 // ClearLogs clears the given service's logs on the backend (file truncate
-// + global journal vacuum; see apiclient.ClearLogs).
+// + journal vacuum older than 7 days; see apiclient.ClearLogs).
 func (a *App) ClearLogs(serviceName string) (apiclient.ClearLogsResponse, error) {
 	c, err := a.client()
 	if err != nil {

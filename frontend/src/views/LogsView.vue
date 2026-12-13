@@ -334,11 +334,12 @@ async function exportLogs() {
   }
 }
 
-// 清理确认文案：journal 无法只清单个服务，必须明说全局清理。
+// 清理确认文案：文件日志全清；journal 无法只清单个服务，
+// 明说对全部服务只清 7 天以前、保留最近 7 天。
 function clearConfirmText(): string {
   return (
-    `将清理当前服务（${service.value}）的文件日志，并清空全部 systemd journal。` +
-    'journald 无法只清单个服务，其他服务的历史日志也会一并清掉，此操作不可恢复。' +
+    `将清空当前服务（${service.value}）的文件日志，并清理 systemd journal 中 7 天以前的记录。` +
+    'journald 无法只清单个服务，其他服务 7 天以前的历史日志也会一并清掉，最近 7 天保留，此操作不可恢复。' +
     '操作审计记录不在清理范围。确定继续？'
   )
 }
@@ -363,7 +364,7 @@ async function doClearLogs() {
     const res = await desktopApi.clearLogs(service.value)
     const parts: string[] = []
     if (res.truncated_files?.length) parts.push(`已清空 ${res.truncated_files.length} 个日志文件`)
-    if (res.journal_cleared) parts.push('journal 已全局清理')
+    if (res.journal_cleared) parts.push('journal 已清理 7 天以前记录')
     message.success(parts.length ? `清理完成：${parts.join('，')}` : '清理完成（无文件日志可清）')
     for (const w of res.warnings || []) {
       message.warning(w)

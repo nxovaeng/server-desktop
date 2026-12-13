@@ -105,7 +105,7 @@ describe('LogsView 页签 handler guard 与日志清理', () => {
     expect(apiStubs.clearLogs).not.toHaveBeenCalled()
   })
 
-  it('服务日志页签清理：确认框明说 journal 全局清理，确认后调用并刷新', async () => {
+  it('服务日志页签清理：确认框明说 journal 只清 7 天以前，确认后调用并刷新', async () => {
     const wrapper = mountView()
     await flushPromises()
 
@@ -115,8 +115,9 @@ describe('LogsView 页签 handler guard 与日志清理', () => {
       content: string
       onPositiveClick: () => void
     }
-    expect(opts.content).toContain('全部 systemd journal')
-    expect(opts.content).toContain('其他服务')
+    expect(opts.content).toContain('systemd journal 中 7 天以前')
+    expect(opts.content).toContain('其他服务 7 天以前')
+    expect(opts.content).toContain('最近 7 天保留')
     expect(opts.content).toContain('操作审计记录不在清理范围')
     expect(apiStubs.clearLogs).not.toHaveBeenCalled()
 

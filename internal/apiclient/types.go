@@ -798,7 +798,8 @@ type ClearLogsRequest struct {
 }
 
 // ClearLogsResponse mirrors the backend per-item clear report. JournalCleared
-// means the GLOBAL journal vacuum ran (journald cannot delete one unit).
+// means the journal vacuum ran (all units, entries older than 7 days only;
+// journald cannot delete one unit).
 type ClearLogsResponse struct {
 	Service        string   `json:"service"`
 	TruncatedFiles []string `json:"truncated_files"`

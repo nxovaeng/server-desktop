@@ -457,8 +457,8 @@ func (c *Client) GetLogs(ctx context.Context, service string, lines int) (LogsRe
 	return doEnvelope[LogsResponse](ctx, c, http.MethodGet, path, nil)
 }
 
-// ClearLogs truncates the service's log files and vacuums the whole
-// systemd journal (backend POST /api/v1/logs/clear).
+// ClearLogs truncates the service's log files and vacuums systemd journal
+// entries older than 7 days (backend POST /api/v1/logs/clear).
 func (c *Client) ClearLogs(ctx context.Context, service string) (ClearLogsResponse, error) {
 	return doEnvelope[ClearLogsResponse](ctx, c, http.MethodPost, "/api/v1/logs/clear", ClearLogsRequest{Service: service})
 }
