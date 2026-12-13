@@ -738,6 +738,46 @@ type APINginxResponse struct {
 	Message           string   `json:"message"`
 }
 
+// StreamIncludeStatus mirrors GET /api/v1/nginx/stream-include: whether
+// nginx.conf references the managed stream.d directory so the 443 SNI
+// routing config is actually loaded. Status is one of
+// ready|missing|conflict|unknown.
+type StreamIncludeStatus struct {
+	Status     string   `json:"status"`
+	MainConfig string   `json:"main_config"`
+	StreamDir  string   `json:"stream_dir"`
+	Managed    bool     `json:"managed"`
+	Conflicts  []string `json:"conflicts"`
+	Warnings   []string `json:"warnings"`
+	Message    string   `json:"message"`
+}
+
+// StreamIncludePreview mirrors GET /api/v1/nginx/stream-include/preview:
+// the diff a fix would apply to nginx.conf, without writing anything.
+// InsertPosition is kept opaque (line number or description, backend's
+// choice) and only displayed.
+type StreamIncludePreview struct {
+	Status         string   `json:"status"`
+	MainConfig     string   `json:"main_config"`
+	Diff           string   `json:"diff"`
+	Snippet        string   `json:"snippet"`
+	InsertPosition any      `json:"insert_position"`
+	Conflicts      []string `json:"conflicts"`
+	Warnings       []string `json:"warnings"`
+	Message        string   `json:"message"`
+}
+
+// StreamIncludeApplyResult mirrors POST /api/v1/nginx/stream-include/apply.
+type StreamIncludeApplyResult struct {
+	Status     string   `json:"status"`
+	Applied    bool     `json:"applied"`
+	MainConfig string   `json:"main_config"`
+	BackupPath string   `json:"backup_path"`
+	Reloaded   bool     `json:"reloaded"`
+	Warnings   []string `json:"warnings"`
+	Message    string   `json:"message"`
+}
+
 type CFTunnelStatus struct {
 	IsLinux             bool   `json:"is_linux"`
 	Installed           bool   `json:"installed"`

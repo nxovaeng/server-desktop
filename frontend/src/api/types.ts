@@ -733,6 +733,41 @@ export interface APINginxResponse {
   message: string
 }
 
+// nginx.conf 是否引用 stream.d（443 SNI 分流配置是否被加载）
+export type StreamIncludeState = 'ready' | 'missing' | 'conflict' | 'unknown'
+
+export interface StreamIncludeStatus {
+  status: StreamIncludeState | string
+  main_config: string
+  stream_dir: string
+  managed: boolean
+  conflicts: string[]
+  warnings: string[]
+  message: string
+}
+
+export interface StreamIncludePreview {
+  status: StreamIncludeState | string
+  main_config: string
+  diff: string
+  snippet: string
+  // 后端给行号或位置描述均可，前端只展示
+  insert_position: string | number
+  conflicts: string[]
+  warnings: string[]
+  message: string
+}
+
+export interface StreamIncludeApplyResult {
+  status: StreamIncludeState | string
+  applied: boolean
+  main_config: string
+  backup_path: string
+  reloaded: boolean
+  warnings: string[]
+  message: string
+}
+
 export interface CFTunnelStatus {
   is_linux: boolean
   installed: boolean

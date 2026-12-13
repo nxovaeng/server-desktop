@@ -989,6 +989,36 @@ func (a *App) DisableAPINginx() (apiclient.APINginxResponse, error) {
 	return c.DisableAPINginx(ctx)
 }
 
+func (a *App) GetStreamIncludeStatus() (apiclient.StreamIncludeStatus, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.StreamIncludeStatus{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.GetStreamIncludeStatus(ctx)
+}
+
+func (a *App) PreviewStreamIncludeFix() (apiclient.StreamIncludePreview, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.StreamIncludePreview{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.PreviewStreamIncludeFix(ctx)
+}
+
+func (a *App) ApplyStreamIncludeFix() (apiclient.StreamIncludeApplyResult, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.StreamIncludeApplyResult{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.ApplyStreamIncludeFix(ctx)
+}
+
 func (a *App) GetSpeedtestStatus() (apiclient.SpeedtestStatus, error) {
 	c, err := a.client()
 	if err != nil {

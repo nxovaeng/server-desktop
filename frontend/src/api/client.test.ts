@@ -162,6 +162,36 @@ describe('desktopApi 401 handler 触发', () => {
   })
 })
 
+describe('stream 引用绑定转发', () => {
+  afterEach(() => {
+    removeBridge()
+    setUnauthorizedHandler(null)
+  })
+
+  it('getStreamIncludeStatus / previewStreamIncludeFix / applyStreamIncludeFix 转发到同名绑定', async () => {
+    const get = vi.fn(() => Promise.resolve({ status: 'missing' }))
+    const preview = vi.fn(() => Promise.resolve({ status: 'missing', diff: '+stream {}' }))
+    const apply = vi.fn(() => Promise.resolve({ status: 'ready', applied: true }))
+    installBridge({
+      GetStreamIncludeStatus: get,
+      PreviewStreamIncludeFix: preview,
+      ApplyStreamIncludeFix: apply
+    })
+    await expect(desktopApi.getStreamIncludeStatus()).resolves.toEqual({ status: 'missing' })
+    await expect(desktopApi.previewStreamIncludeFix()).resolves.toEqual({
+      status: 'missing',
+      diff: '+stream {}'
+    })
+    await expect(desktopApi.applyStreamIncludeFix()).resolves.toEqual({
+      status: 'ready',
+      applied: true
+    })
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(preview).toHaveBeenCalledTimes(1)
+    expect(apply).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('formatError / formatBytes / formatUptime', () => {
   it('formatError 透传 Error message、字符串与任意值', () => {
     expect(formatError(new Error('oops'))).toBe('oops')

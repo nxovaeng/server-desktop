@@ -64,6 +64,14 @@ describe('域名与 Nginx 反代页签', () => {
     expect(src.match(/res\.warnings\?\.forEach/g)).toHaveLength(2)
   })
 
+  it('stream 引用状态卡在反代页签两卡上方，切页签激活拉取', () => {
+    const cardAt = proxyTab.indexOf('<StreamIncludeCard')
+    expect(cardAt).toBeGreaterThan(-1)
+    expect(cardAt).toBeLessThan(proxyTab.indexOf('控制面 API 域名反代'))
+    expect(proxyTab).toContain(':active="activeTab === \'proxy\'"')
+    expect(proxyTab).toContain(':connected="conn.status.connected"')
+  })
+
   it('开启失败透传后端具体原因', () => {
     expect(src).toContain('开启订阅 Nginx 反代失败（${step}）')
     expect(src).toContain('开启 API 反代失败（${step}）')

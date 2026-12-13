@@ -227,6 +227,9 @@
       <!-- Tab 3: 域名与 Nginx 反代 -->
       <n-tab-pane name="proxy" tab="域名与 Nginx 反代">
         <div class="space-y-4 mt-2">
+          <!-- stream 引用状态：未引用时 443 SNI 分流不加载，先于两卡暴露 -->
+          <StreamIncludeCard :active="activeTab === 'proxy'" :connected="conn.status.connected" />
+
           <!-- API Nginx 反代 -->
           <n-card title="控制面 API 域名反代 (HTTPS / CDN 直连)" size="small">
             <div class="space-y-3 text-xs">
@@ -625,6 +628,7 @@ import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/cli
 import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
 import { certMatchText, certRecordOptions, domainAfterPickingCert, isWildcardRecord, matchCertRecord, proxyDomainError, selectedCertRecordId, type CertMatch } from '@/utils/certMatch'
 import { isDomain, isHost } from '@/utils/formValidators'
+import StreamIncludeCard from '@/components/StreamIncludeCard.vue'
 import { useConnectionStore } from '@/stores/connection'
 import { useThemeStore } from '@/stores/theme'
 

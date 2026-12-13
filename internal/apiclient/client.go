@@ -617,6 +617,15 @@ func (c *Client) ApplyAPINginx(ctx context.Context, certDomainID string) (APINgi
 func (c *Client) DisableAPINginx(ctx context.Context) (APINginxResponse, error) {
 	return doEnvelope[APINginxResponse](ctx, c, http.MethodDelete, "/api/v1/panel/nginx", nil)
 }
+func (c *Client) GetStreamIncludeStatus(ctx context.Context) (StreamIncludeStatus, error) {
+	return doEnvelope[StreamIncludeStatus](ctx, c, http.MethodGet, "/api/v1/nginx/stream-include", nil)
+}
+func (c *Client) PreviewStreamIncludeFix(ctx context.Context) (StreamIncludePreview, error) {
+	return doEnvelope[StreamIncludePreview](ctx, c, http.MethodGet, "/api/v1/nginx/stream-include/preview", nil)
+}
+func (c *Client) ApplyStreamIncludeFix(ctx context.Context) (StreamIncludeApplyResult, error) {
+	return doEnvelope[StreamIncludeApplyResult](ctx, c, http.MethodPost, "/api/v1/nginx/stream-include/apply", nil)
+}
 func (c *Client) GetSpeedtestStatus(ctx context.Context) (SpeedtestStatus, error) {
 	return doEnvelope[SpeedtestStatus](ctx, c, http.MethodGet, "/api/v1/speedtest", nil)
 }

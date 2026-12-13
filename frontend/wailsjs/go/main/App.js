@@ -6,6 +6,10 @@ export function ApplyAPINginx(arg1) {
   return window['go']['main']['App']['ApplyAPINginx'](arg1);
 }
 
+export function ApplyStreamIncludeFix() {
+  return window['go']['main']['App']['ApplyStreamIncludeFix']();
+}
+
 export function ApplySubscriptionNginx(arg1) {
   return window['go']['main']['App']['ApplySubscriptionNginx'](arg1);
 }
@@ -202,6 +206,10 @@ export function GetSpeedtestStatus() {
   return window['go']['main']['App']['GetSpeedtestStatus']();
 }
 
+export function GetStreamIncludeStatus() {
+  return window['go']['main']['App']['GetStreamIncludeStatus']();
+}
+
 export function GetUser(arg1) {
   return window['go']['main']['App']['GetUser'](arg1);
 }
@@ -304,6 +312,10 @@ export function PVPNServiceAction(arg1) {
 
 export function ParseWireGuardOutbound(arg1) {
   return window['go']['main']['App']['ParseWireGuardOutbound'](arg1);
+}
+
+export function PreviewStreamIncludeFix() {
+  return window['go']['main']['App']['PreviewStreamIncludeFix']();
 }
 
 export function ResetUserTraffic(arg1) {

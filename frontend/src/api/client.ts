@@ -37,6 +37,9 @@ import type {
   RoutingRuleListResponse,
   SettingsDTO,
   SpeedtestStatus,
+  StreamIncludeApplyResult,
+  StreamIncludePreview,
+  StreamIncludeStatus,
   SubscriptionNginxResponse,
   UpdateSpeedtestRequest,
   TokenDeleteResponse,
@@ -248,6 +251,9 @@ interface WailsAppBinding {
   DisableSubscriptionNginx(): Promise<SubscriptionNginxResponse>
   ApplyAPINginx(certDomainID: string): Promise<APINginxResponse>
   DisableAPINginx(): Promise<APINginxResponse>
+  GetStreamIncludeStatus(): Promise<StreamIncludeStatus>
+  PreviewStreamIncludeFix(): Promise<StreamIncludePreview>
+  ApplyStreamIncludeFix(): Promise<StreamIncludeApplyResult>
   GetSpeedtestStatus(): Promise<SpeedtestStatus>
   UpdateSpeedtest(req: UpdateSpeedtestRequest): Promise<SpeedtestStatus>
   StartSpeedtest(): Promise<SpeedtestStatus>
@@ -456,6 +462,9 @@ const rawDesktopApi = {
   disableSubscriptionNginx: () => getApp().DisableSubscriptionNginx(),
   applyAPINginx: (certDomainID = '') => getApp().ApplyAPINginx(certDomainID),
   disableAPINginx: () => getApp().DisableAPINginx(),
+  getStreamIncludeStatus: () => getApp().GetStreamIncludeStatus(),
+  previewStreamIncludeFix: () => getApp().PreviewStreamIncludeFix(),
+  applyStreamIncludeFix: () => getApp().ApplyStreamIncludeFix(),
   getSpeedtestStatus: () => getApp().GetSpeedtestStatus(),
   updateSpeedtest: (req: UpdateSpeedtestRequest) => getApp().UpdateSpeedtest(req),
   startSpeedtest: () => getApp().StartSpeedtest(),

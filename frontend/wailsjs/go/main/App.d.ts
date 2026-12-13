@@ -8,6 +8,8 @@ import {store} from '../models';
 
 export function ApplyAPINginx(arg1:string):Promise<apiclient.APINginxResponse>;
 
+export function ApplyStreamIncludeFix():Promise<apiclient.StreamIncludeApplyResult>;
+
 export function ApplySubscriptionNginx(arg1:string):Promise<apiclient.SubscriptionNginxResponse>;
 
 export function ApplyXrayConfig(arg1:boolean,arg2:boolean):Promise<apiclient.XrayApplyResponse>;
@@ -106,6 +108,8 @@ export function GetSettings():Promise<apiclient.SettingsDTO>;
 
 export function GetSpeedtestStatus():Promise<apiclient.SpeedtestStatus>;
 
+export function GetStreamIncludeStatus():Promise<apiclient.StreamIncludeStatus>;
+
 export function GetUser(arg1:string):Promise<apiclient.UserDTO>;
 
 export function GetWGPeer(arg1:number):Promise<apiclient.WGPeerDTO>;
@@ -157,6 +161,8 @@ export function OpenBrowserURL(arg1:string):Promise<void>;
 export function PVPNServiceAction(arg1:string):Promise<apiclient.PVPNActionResponse>;
 
 export function ParseWireGuardOutbound(arg1:string):Promise<apiclient.ParsedWireGuardConfig>;
+
+export function PreviewStreamIncludeFix():Promise<apiclient.StreamIncludePreview>;
 
 export function ResetUserTraffic(arg1:string):Promise<apiclient.UserDTO>;
 

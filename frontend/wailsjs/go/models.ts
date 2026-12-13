@@ -1567,6 +1567,80 @@ export namespace apiclient {
 	        this.config_path = source["config_path"];
 	    }
 	}
+	export class StreamIncludeApplyResult {
+	    status: string;
+	    applied: boolean;
+	    main_config: string;
+	    backup_path: string;
+	    reloaded: boolean;
+	    warnings: string[];
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StreamIncludeApplyResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.applied = source["applied"];
+	        this.main_config = source["main_config"];
+	        this.backup_path = source["backup_path"];
+	        this.reloaded = source["reloaded"];
+	        this.warnings = source["warnings"];
+	        this.message = source["message"];
+	    }
+	}
+	export class StreamIncludePreview {
+	    status: string;
+	    main_config: string;
+	    diff: string;
+	    snippet: string;
+	    insert_position: any;
+	    conflicts: string[];
+	    warnings: string[];
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StreamIncludePreview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.main_config = source["main_config"];
+	        this.diff = source["diff"];
+	        this.snippet = source["snippet"];
+	        this.insert_position = source["insert_position"];
+	        this.conflicts = source["conflicts"];
+	        this.warnings = source["warnings"];
+	        this.message = source["message"];
+	    }
+	}
+	export class StreamIncludeStatus {
+	    status: string;
+	    main_config: string;
+	    stream_dir: string;
+	    managed: boolean;
+	    conflicts: string[];
+	    warnings: string[];
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StreamIncludeStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.main_config = source["main_config"];
+	        this.stream_dir = source["stream_dir"];
+	        this.managed = source["managed"];
+	        this.conflicts = source["conflicts"];
+	        this.warnings = source["warnings"];
+	        this.message = source["message"];
+	    }
+	}
 	export class SubscriptionNginxResponse {
 	    enabled: boolean;
 	    domain: string;

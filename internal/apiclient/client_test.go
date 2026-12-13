@@ -326,6 +326,61 @@ func TestStreamLogsNon200ReturnsAPIError(t *testing.T) {
 	}
 }
 
+func TestStreamIncludeEndpoints(t *testing.T) {
+	var got []string
+	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/nginx/stream-include":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"status":"missing","main_config":"/etc/nginx/nginx.conf","stream_dir":"/etc/nginx/stream.d","managed":false,"conflicts":[],"warnings":["w1"],"message":"not included"}}`))
+		case "/api/v1/nginx/stream-include/preview":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"status":"missing","main_config":"/etc/nginx/nginx.conf","diff":"+stream {}","snippet":"stream {}","insert_position":42,"conflicts":[],"warnings":[],"message":""}}`))
+		case "/api/v1/nginx/stream-include/apply":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"status":"ready","applied":true,"main_config":"/etc/nginx/nginx.conf","backup_path":"/etc/nginx/nginx.conf.bak.20261213-233000","reloaded":true,"warnings":[],"message":"done"}}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	defer srv.Close()
+
+	st, err := c.GetStreamIncludeStatus(context.Background())
+	if err != nil {
+		t.Fatalf("GetStreamIncludeStatus: %v", err)
+	}
+	if st.Status != "missing" || st.StreamDir != "/etc/nginx/stream.d" || len(st.Warnings) != 1 {
+		t.Fatalf("status = %+v, want missing with stream_dir and one warning", st)
+	}
+	pv, err := c.PreviewStreamIncludeFix(context.Background())
+	if err != nil {
+		t.Fatalf("PreviewStreamIncludeFix: %v", err)
+	}
+	if pv.Diff != "+stream {}" || pv.InsertPosition != float64(42) {
+		t.Fatalf("preview = %+v, want diff and numeric insert_position preserved", pv)
+	}
+	res, err := c.ApplyStreamIncludeFix(context.Background())
+	if err != nil {
+		t.Fatalf("ApplyStreamIncludeFix: %v", err)
+	}
+	if !res.Applied || !res.Reloaded || res.BackupPath != "/etc/nginx/nginx.conf.bak.20261213-233000" {
+		t.Fatalf("apply = %+v, want applied+reloaded with backup_path", res)
+	}
+	want := []string{
+		"GET /api/v1/nginx/stream-include",
+		"GET /api/v1/nginx/stream-include/preview",
+		"POST /api/v1/nginx/stream-include/apply",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("requests = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("requests = %v, want %v", got, want)
+		}
+	}
+}
+
 func TestStreamLogsNilHandlerIsError(t *testing.T) {
 	c := NewClient("http://127.0.0.1:1", "tok", nil)
 	if err := c.StreamLogs(context.Background(), "xray", 100, nil); err == nil {
