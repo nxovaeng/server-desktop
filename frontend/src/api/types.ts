@@ -785,6 +785,13 @@ export interface LogsResponse {
   content: string
 }
 
+export interface ClearLogsResponse {
+  service: string
+  truncated_files: string[]
+  journal_cleared: boolean
+  warnings: string[]
+}
+
 export interface AuditLogDTO {
   id: string
   created_at: string

@@ -871,6 +871,18 @@ func (a *App) GetLogs(serviceName string, lines int) (apiclient.LogsResponse, er
 	return c.GetLogs(ctx, serviceName, lines)
 }
 
+// ClearLogs clears the given service's logs on the backend (file truncate
+// + global journal vacuum; see apiclient.ClearLogs).
+func (a *App) ClearLogs(serviceName string) (apiclient.ClearLogsResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.ClearLogsResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.ClearLogs(ctx, serviceName)
+}
+
 // StartLogsStream starts (or restarts) the SSE log stream for the given
 // service and returns immediately; the stream runs in the background.
 // Each `log` event is forwarded to the frontend as a "logs:stream" Wails

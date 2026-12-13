@@ -793,6 +793,19 @@ type LogsResponse struct {
 	Content string `json:"content"`
 }
 
+type ClearLogsRequest struct {
+	Service string `json:"service"`
+}
+
+// ClearLogsResponse mirrors the backend per-item clear report. JournalCleared
+// means the GLOBAL journal vacuum ran (journald cannot delete one unit).
+type ClearLogsResponse struct {
+	Service        string   `json:"service"`
+	TruncatedFiles []string `json:"truncated_files"`
+	JournalCleared bool     `json:"journal_cleared"`
+	Warnings       []string `json:"warnings"`
+}
+
 type AuditLogDTO struct {
 	ID          string    `json:"id"`
 	CreatedAt   time.Time `json:"created_at"`

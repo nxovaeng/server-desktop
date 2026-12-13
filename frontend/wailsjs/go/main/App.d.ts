@@ -14,6 +14,8 @@ export function ApplyXrayConfig(arg1:boolean,arg2:boolean):Promise<apiclient.Xra
 
 export function CFTunnelServiceAction(arg1:string):Promise<apiclient.CFTunnelActionResponse>;
 
+export function ClearLogs(arg1:string):Promise<apiclient.ClearLogsResponse>;
+
 export function ConnectPVPN(arg1:string,arg2:string,arg3:boolean):Promise<apiclient.PVPNConnectResponse>;
 
 export function ConnectProfile(arg1:string,arg2:boolean):Promise<session.ConnectionStatus>;
@@ -48,6 +50,8 @@ export function DeleteUser(arg1:string):Promise<apiclient.DeleteResponse>;
 
 export function DeleteWGPeer(arg1:number):Promise<apiclient.DeleteResponse>;
 
+export function DeployBackendViaSSH(arg1:string,arg2:string,arg3:boolean):Promise<session.BackendDeployResult>;
+
 export function DeriveLocalWGPublicKey(arg1:string):Promise<string>;
 
 export function DisableAPINginx():Promise<apiclient.APINginxResponse>;
@@ -67,6 +71,8 @@ export function GenerateLocalWGKeys():Promise<local.WGKeyPair>;
 export function GenerateOutboundWGKeys():Promise<apiclient.WGKeyPair>;
 
 export function GenerateWGKeys():Promise<apiclient.WGKeyPair>;
+
+export function GetAuditLogs(arg1:number,arg2:number,arg3:string,arg4:string):Promise<apiclient.AuditLogListResponse>;
 
 export function GetCFTunnelStatus():Promise<apiclient.CFTunnelStatus>;
 
@@ -126,6 +132,8 @@ export function InstallPVPN():Promise<apiclient.PVPNActionResponse>;
 
 export function IssueDomainCert(arg1:apiclient.IssueCertRequest):Promise<apiclient.IssueCertResponse>;
 
+export function LastAPIError():Promise<main.APIErrorInfo>;
+
 export function ListDomains():Promise<apiclient.DomainListResponse>;
 
 export function ListInbounds():Promise<apiclient.InboundListResponse>;
@@ -164,7 +172,11 @@ export function SetupCFTunnel(arg1:string):Promise<apiclient.CFTunnelActionRespo
 
 export function SetupWGEnv():Promise<apiclient.WGSetupEnvResponse>;
 
+export function StartLogsStream(arg1:string,arg2:number):Promise<void>;
+
 export function StartSpeedtest():Promise<apiclient.SpeedtestStatus>;
+
+export function StopLogsStream():Promise<void>;
 
 export function StopSpeedtest():Promise<apiclient.SpeedtestStatus>;
 

@@ -18,6 +18,10 @@ export function CFTunnelServiceAction(arg1) {
   return window['go']['main']['App']['CFTunnelServiceAction'](arg1);
 }
 
+export function ClearLogs(arg1) {
+  return window['go']['main']['App']['ClearLogs'](arg1);
+}
+
 export function ConnectPVPN(arg1, arg2, arg3) {
   return window['go']['main']['App']['ConnectPVPN'](arg1, arg2, arg3);
 }
@@ -86,6 +90,10 @@ export function DeleteWGPeer(arg1) {
   return window['go']['main']['App']['DeleteWGPeer'](arg1);
 }
 
+export function DeployBackendViaSSH(arg1, arg2, arg3) {
+  return window['go']['main']['App']['DeployBackendViaSSH'](arg1, arg2, arg3);
+}
+
 export function DeriveLocalWGPublicKey(arg1) {
   return window['go']['main']['App']['DeriveLocalWGPublicKey'](arg1);
 }
@@ -124,6 +132,10 @@ export function GenerateOutboundWGKeys() {
 
 export function GenerateWGKeys() {
   return window['go']['main']['App']['GenerateWGKeys']();
+}
+
+export function GetAuditLogs(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['GetAuditLogs'](arg1, arg2, arg3, arg4);
 }
 
 export function GetCFTunnelStatus() {
@@ -242,6 +254,10 @@ export function IssueDomainCert(arg1) {
   return window['go']['main']['App']['IssueDomainCert'](arg1);
 }
 
+export function LastAPIError() {
+  return window['go']['main']['App']['LastAPIError']();
+}
+
 export function ListDomains() {
   return window['go']['main']['App']['ListDomains']();
 }
@@ -318,8 +334,16 @@ export function SetupWGEnv() {
   return window['go']['main']['App']['SetupWGEnv']();
 }
 
+export function StartLogsStream(arg1, arg2) {
+  return window['go']['main']['App']['StartLogsStream'](arg1, arg2);
+}
+
 export function StartSpeedtest() {
   return window['go']['main']['App']['StartSpeedtest']();
+}
+
+export function StopLogsStream() {
+  return window['go']['main']['App']['StopLogsStream']();
 }
 
 export function StopSpeedtest() {

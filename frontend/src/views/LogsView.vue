@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-4">
     <n-tabs v-model:value="tab" type="line" size="small" @update:value="onTabChange">
-      <n-tab-pane name="logs" tab="服务日志">
+      <n-tab-pane key="logs" name="logs" tab="服务日志" display-directive="if">
         <div class="flex items-center justify-end flex-wrap gap-2">
           <n-select
             v-model:value="service"
@@ -61,12 +61,23 @@
             >
             <span class="text-secondary">{{ streamStatusText }}</span>
           </div>
-          <n-button size="small" :disabled="!conn.status.connected" :loading="loading" @click="load">
+          <n-button key="logs-refresh" size="small" :disabled="!conn.status.connected" :loading="loading" @click="load">
             刷新
           </n-button>
-          <n-button size="small" :disabled="!filteredText" @click="copyLogs">复制</n-button>
-          <n-button size="small" type="primary" secondary :disabled="!filteredText" @click="exportLogs">
+          <n-button key="logs-copy" size="small" :disabled="!filteredText" @click="copyLogs">复制</n-button>
+          <n-button key="logs-export" size="small" type="primary" secondary :disabled="!filteredText" @click="exportLogs">
             导出日志
+          </n-button>
+          <n-button
+            key="logs-clear"
+            size="small"
+            type="error"
+            secondary
+            :disabled="!conn.status.connected"
+            :loading="clearing"
+            @click="confirmClearLogs"
+          >
+            清理日志
           </n-button>
         </div>
 
@@ -85,7 +96,7 @@
         </n-card>
       </n-tab-pane>
 
-      <n-tab-pane name="audit" tab="操作审计">
+      <n-tab-pane key="audit" name="audit" tab="操作审计" display-directive="if">
         <div class="flex items-center justify-end flex-wrap gap-2">
           <n-select
             v-model:value="auditMethod"
@@ -108,6 +119,7 @@
             @keyup.enter="loadAudit"
           />
           <n-button
+            key="audit-refresh"
             size="small"
             :disabled="!conn.status.connected"
             :loading="auditLoading"
@@ -143,7 +155,7 @@
 
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NTag, useMessage, type DataTableColumns } from 'naive-ui'
+import { NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type { AuditLogDTO, LogsResponse } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
@@ -165,6 +177,7 @@ type LevelFilter = 'ALL' | 'ERROR' | 'WARN' | 'INFO'
 
 const conn = useConnectionStore()
 const message = useMessage()
+const dialog = useDialog()
 
 const tab = ref<'logs' | 'audit'>('logs')
 const service = ref<LogService>('xray')
@@ -174,6 +187,7 @@ const keyword = ref('')
 const rawContent = ref('')
 const lastUpdated = ref('')
 const loading = ref(false)
+const clearing = ref(false)
 // SSE 实时流状态：live = 流推送中；polling = 流不可用，已回落到 3s 轮询；
 // connecting = 正在建流（8s 内无首个事件也回落轮询）。
 const streamState = ref<'connecting' | 'live' | 'polling'>('connecting')
@@ -228,7 +242,8 @@ const auditColumns: DataTableColumns<AuditLogDTO> = [
 ]
 
 async function loadAudit() {
-  if (!conn.status.connected) return
+  // 防御：审计刷新只在审计页签生效，任何 DOM 复用/误触串扰都不误发请求。
+  if (tab.value !== 'audit' || !conn.status.connected) return
   auditLoading.value = true
   auditError.value = ''
   try {
@@ -244,6 +259,8 @@ async function loadAudit() {
 }
 
 function onTabChange(name: string) {
+  // 先同步 tab 再分发，保证 loadAudit 的页签 guard 不误拦切换时的首拉。
+  tab.value = name as 'logs' | 'audit' 
   if (name === 'audit') {
     // 切走即停流、停轮询，审计页只按需拉取，不受日志流影响。
     stopStream()
@@ -297,11 +314,15 @@ async function load() {
 }
 
 async function copyLogs() {
+  if (tab.value !== 'logs') return
   await copyToClipboard(filteredText.value)
   message.success('日志已复制到剪贴板')
 }
 
 async function exportLogs() {
+  // 防御：导出只在服务日志页签生效。审计页签点刷新曾误触导出，
+  // 任何路径串到这里都直接返回，绝不弹保存对话框。
+  if (tab.value !== 'logs') return
   try {
     const filename = `${service.value}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.log`
     const saved = await desktopApi.saveTextFile(filename, filteredText.value)
@@ -310,6 +331,50 @@ async function exportLogs() {
     }
   } catch (err) {
     message.error('导出日志失败: ' + formatError(err))
+  }
+}
+
+// 清理确认文案：journal 无法只清单个服务，必须明说全局清理。
+function clearConfirmText(): string {
+  return (
+    `将清理当前服务（${service.value}）的文件日志，并清空全部 systemd journal。` +
+    'journald 无法只清单个服务，其他服务的历史日志也会一并清掉，此操作不可恢复。' +
+    '操作审计记录不在清理范围。确定继续？'
+  )
+}
+
+function confirmClearLogs() {
+  if (tab.value !== 'logs' || !conn.status.connected) return
+  dialog.warning({
+    title: '清理日志',
+    content: clearConfirmText(),
+    positiveText: '确定清理',
+    negativeText: '取消',
+    onPositiveClick: () => {
+      void doClearLogs()
+    }
+  })
+}
+
+async function doClearLogs() {
+  if (tab.value !== 'logs' || !conn.status.connected || clearing.value) return
+  clearing.value = true
+  try {
+    const res = await desktopApi.clearLogs(service.value)
+    const parts: string[] = []
+    if (res.truncated_files?.length) parts.push(`已清空 ${res.truncated_files.length} 个日志文件`)
+    if (res.journal_cleared) parts.push('journal 已全局清理')
+    message.success(parts.length ? `清理完成：${parts.join('，')}` : '清理完成（无文件日志可清）')
+    for (const w of res.warnings || []) {
+      message.warning(w)
+    }
+    rawContent.value = ''
+    await load()
+    startStream()
+  } catch (err) {
+    message.error('清理日志失败: ' + formatError(err))
+  } finally {
+    clearing.value = false
   }
 }
 

@@ -19,6 +19,7 @@ import type {
   InboundWGClientConfigResponse,
   IssueCertRequest,
   IssueCertResponse,
+  ClearLogsResponse,
   LogsResponse,
   OutboundDTO,
   OutboundListResponse,
@@ -239,6 +240,7 @@ interface WailsAppBinding {
   UpdateBackendViaSSH(): Promise<BackendUpdateResult>
   DeployBackendViaSSH(profileId: string, version: string, trustTOFU: boolean): Promise<BackendDeployResult>
   GetLogs(serviceName: string, lines: number): Promise<LogsResponse>
+  ClearLogs(serviceName: string): Promise<ClearLogsResponse>
   StartLogsStream(serviceName: string, lines: number): Promise<void>
   StopLogsStream(): Promise<void>
   GetAuditLogs(limit: number, offset: number, method: string, q: string): Promise<AuditLogListResponse>
@@ -443,6 +445,7 @@ const rawDesktopApi = {
   deployBackendViaSSH: (profileId: string, version = 'latest', trustTOFU = false) =>
     getApp().DeployBackendViaSSH(profileId, version, trustTOFU),
   getLogs: (serviceName: string, lines: number) => getApp().GetLogs(serviceName, lines),
+  clearLogs: (serviceName: string) => getApp().ClearLogs(serviceName),
   startLogsStream: (serviceName: string, lines: number) =>
     getApp().StartLogsStream(serviceName, lines),
   stopLogsStream: () => getApp().StopLogsStream(),
