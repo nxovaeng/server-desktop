@@ -38,17 +38,22 @@
         </n-form-item>
 
         <n-form-item label="证书路径 (Cert)" path="cert_path" required>
-          <n-input
-            v-model:value="form.cert_path"
-            class="mono"
-            placeholder="/root/.acme.sh/example.com_ecc/fullchain.cer"
-          />
+          <div class="w-full space-y-1">
+            <n-input
+              v-model:value="form.cert_path"
+              class="mono"
+              placeholder="/etc/nginx/ssl/fullchain.pem"
+            />
+            <div class="text-xs text-muted">
+              服务器上任意绝对路径均可（如 acme.sh --install-cert 安装到的目录），保存时校验证书与私钥配对
+            </div>
+          </div>
         </n-form-item>
         <n-form-item label="私钥路径 (Key)" path="key_path" required>
           <n-input
             v-model:value="form.key_path"
             class="mono"
-            placeholder="/root/.acme.sh/example.com_ecc/example.com.key"
+            placeholder="/etc/nginx/ssl/privkey.pem"
           />
         </n-form-item>
 
