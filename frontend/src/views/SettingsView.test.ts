@@ -59,6 +59,11 @@ describe('域名与 Nginx 反代页签', () => {
     expect(src).toContain("applyAPINginx(apiSelectedCertId.value ?? '')")
   })
 
+  it('开启成功显示 stream 路由与警告，不静默报成功', () => {
+    expect(src.match(/stream 路由：\$\{res\.stream_route\}/g)).toHaveLength(2)
+    expect(src.match(/res\.warnings\?\.forEach/g)).toHaveLength(2)
+  })
+
   it('开启失败透传后端具体原因', () => {
     expect(src).toContain('开启订阅 Nginx 反代失败（${step}）')
     expect(src).toContain('开启 API 反代失败（${step}）')

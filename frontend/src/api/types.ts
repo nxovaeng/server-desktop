@@ -713,6 +713,9 @@ export interface SubscriptionNginxResponse {
   sub_path: string
   config_path: string
   matched_cert_domain: string
+  stream_config_path: string
+  stream_route: string
+  warnings?: string[]
   reloaded: boolean
   message: string
 }
@@ -723,6 +726,9 @@ export interface APINginxResponse {
   direct_url: string
   config_path: string
   matched_cert_domain: string
+  stream_config_path: string
+  stream_route: string
+  warnings?: string[]
   reloaded: boolean
   message: string
 }

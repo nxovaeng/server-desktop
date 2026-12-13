@@ -1015,7 +1015,8 @@ async function enableSubNginx() {
     step = '应用 Nginx 配置'
     const res = await desktopApi.applySubscriptionNginx(subSelectedCertId.value ?? '')
     form.sub_nginx_enabled = res.enabled
-    subNginxResult.value = `${res.message} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
+    subNginxResult.value = `${res.message} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path} · stream 路由：${res.stream_route}（${res.stream_config_path}）${res.warnings?.length ? ' · 警告：' + res.warnings.join('；') : ''}`
+    res.warnings?.forEach((w) => message.warning(w))
     message.success(res.message)
   } catch (err) {
     message.error(`开启订阅 Nginx 反代失败（${step}）: ` + formatError(err))
@@ -1059,7 +1060,8 @@ async function enableAPINginx() {
     step = '应用 Nginx 配置'
     const res = await desktopApi.applyAPINginx(apiSelectedCertId.value ?? '')
     form.api_nginx_enabled = res.enabled
-    apiNginxResult.value = `${res.message} · 直连 URL：${res.direct_url} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
+    apiNginxResult.value = `${res.message} · 直连 URL：${res.direct_url} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path} · stream 路由：${res.stream_route}（${res.stream_config_path}）${res.warnings?.length ? ' · 警告：' + res.warnings.join('；') : ''}`
+    res.warnings?.forEach((w) => message.warning(w))
     message.success(res.message)
   } catch (err) {
     message.error(`开启 API 反代失败（${step}）: ` + formatError(err))

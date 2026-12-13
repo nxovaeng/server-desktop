@@ -6,6 +6,9 @@ export namespace apiclient {
 	    direct_url: string;
 	    config_path: string;
 	    matched_cert_domain: string;
+	    stream_config_path: string;
+	    stream_route: string;
+	    warnings?: string[];
 	    reloaded: boolean;
 	    message: string;
 	
@@ -20,6 +23,9 @@ export namespace apiclient {
 	        this.direct_url = source["direct_url"];
 	        this.config_path = source["config_path"];
 	        this.matched_cert_domain = source["matched_cert_domain"];
+	        this.stream_config_path = source["stream_config_path"];
+	        this.stream_route = source["stream_route"];
+	        this.warnings = source["warnings"];
 	        this.reloaded = source["reloaded"];
 	        this.message = source["message"];
 	    }
@@ -1567,6 +1573,9 @@ export namespace apiclient {
 	    sub_path: string;
 	    config_path: string;
 	    matched_cert_domain: string;
+	    stream_config_path: string;
+	    stream_route: string;
+	    warnings?: string[];
 	    reloaded: boolean;
 	    message: string;
 	
@@ -1581,6 +1590,9 @@ export namespace apiclient {
 	        this.sub_path = source["sub_path"];
 	        this.config_path = source["config_path"];
 	        this.matched_cert_domain = source["matched_cert_domain"];
+	        this.stream_config_path = source["stream_config_path"];
+	        this.stream_route = source["stream_route"];
+	        this.warnings = source["warnings"];
 	        this.reloaded = source["reloaded"];
 	        this.message = source["message"];
 	    }
