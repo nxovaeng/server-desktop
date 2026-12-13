@@ -34,8 +34,23 @@ describe('域名与 Nginx 反代页签', () => {
     expect(src).toContain('matchCertRecord(certDomains.value, form.sub_domain)')
   })
 
+  it('证书下拉选中由匹配派生，不写死 null；选证书不无条件覆盖域名', () => {
+    expect(proxyTab).toContain(':value="apiSelectedCertId"')
+    expect(proxyTab).toContain(':value="subSelectedCertId"')
+    expect(proxyTab).not.toContain(':value="null"')
+    expect(src).toContain('domainAfterPickingCert(record, current)')
+    expect(src).not.toContain('domainForCertRecord(record)')
+  })
+
+  it('开启前前端拦空/含 * 域名，不发请求吃 400', () => {
+    expect(src).toContain("proxyDomainError(form.sub_domain, '订阅域名')")
+    expect(src).toContain("proxyDomainError(form.api_domain, 'API 域名')")
+  })
+
   it('开启失败透传后端具体原因', () => {
-    expect(src).toContain("message.error('开启订阅 Nginx 反代失败: ' + formatError(err))")
-    expect(src).toContain("message.error('开启 API 反代失败: ' + formatError(err))")
+    expect(src).toContain('开启订阅 Nginx 反代失败（${step}）')
+    expect(src).toContain('开启 API 反代失败（${step}）')
+    expect(src).toContain("let step = '保存域名设置'")
+    expect(src).toContain("step = '应用 Nginx 配置'")
   })
 })

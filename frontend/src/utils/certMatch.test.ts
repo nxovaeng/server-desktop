@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DomainDTO } from '@/api/types'
-import { certMatchText, certRecordOptions, domainForCertRecord, matchCertRecord } from './certMatch'
+import { certMatchText, certRecordOptions, domainAfterPickingCert, domainForCertRecord, matchCertRecord, proxyDomainError, selectedCertRecordId } from './certMatch'
 
 function rec(partial: Partial<DomainDTO>): DomainDTO {
   return {
@@ -69,6 +69,38 @@ describe('domainForCertRecord / certRecordOptions', () => {
     expect(domainForCertRecord(rec({ domain: 'api.example.com' }))).toBe('api.example.com')
     expect(domainForCertRecord(rec({ domain: '*.example.com', is_wildcard: true }))).toBe('*.example.com')
     expect(domainForCertRecord(rec({ domain: 'example.com', is_wildcard: true }))).toBe('*.example.com')
+  })
+
+  it('已有具体子域名选通配证书不覆盖域名（v0.3.2 实测 bug）', () => {
+    const wild = rec({ domain: 'example.com', is_wildcard: true })
+    expect(domainAfterPickingCert(wild, 'sub.example.com')).toBe('sub.example.com')
+    const wildStar = rec({ domain: '*.example.com', is_wildcard: true })
+    expect(domainAfterPickingCert(wildStar, 'api.example.com')).toBe('api.example.com')
+    const exact = rec({ domain: 'sub.example.com' })
+    expect(domainAfterPickingCert(exact, 'sub.example.com')).toBe('sub.example.com')
+  })
+
+  it('空域名/不被覆盖/含 * 时选证书才填模板', () => {
+    const wild = rec({ domain: 'example.com', is_wildcard: true })
+    expect(domainAfterPickingCert(wild, '')).toBe('*.example.com')
+    expect(domainAfterPickingCert(wild, 'other.org')).toBe('*.example.com')
+    expect(domainAfterPickingCert(wild, '*.example.com')).toBe('*.example.com')
+    expect(domainAfterPickingCert(rec({ domain: 'api.example.com' }), '')).toBe('api.example.com')
+  })
+
+  it('下拉选中由域名匹配派生，含 * 不选中且不误判匹配', () => {
+    const domains = [rec({ id: 'w1', domain: 'example.com', is_wildcard: true })]
+    expect(selectedCertRecordId(domains, 'sub.example.com')).toBe('w1')
+    expect(selectedCertRecordId(domains, 'other.org')).toBeNull()
+    expect(selectedCertRecordId(domains, '*.example.com')).toBeNull()
+    expect(matchCertRecord(domains, '*.example.com').kind).toBe('invalid')
+    expect(certMatchText(matchCertRecord(domains, '*.example.com'), '*.example.com')).toContain('含 *')
+  })
+
+  it('开启前校验拦空域名与含 * 域名', () => {
+    expect(proxyDomainError('', '订阅域名')).toContain('请先填写订阅域名')
+    expect(proxyDomainError('*.example.com', '订阅域名')).toContain('不能含 *')
+    expect(proxyDomainError('sub.example.com', '订阅域名')).toBeNull()
   })
 
   it('下拉选项标注通配与禁用', () => {

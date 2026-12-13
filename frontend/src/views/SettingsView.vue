@@ -279,10 +279,9 @@
                   </n-form-item>
                   <n-form-item label="证书记录" :show-feedback="false">
                     <n-select
-                      :value="null"
+                      :value="apiSelectedCertId"
                       :options="certOptions"
                       :loading="certDomainsLoading"
-                      clearable
                       placeholder="从现有证书记录选择"
                       @update:value="(id: string | null) => pickCertRecord('api', id)"
                     />
@@ -350,10 +349,9 @@
                   </n-form-item>
                   <n-form-item label="证书记录" :show-feedback="false">
                     <n-select
-                      :value="null"
+                      :value="subSelectedCertId"
                       :options="certOptions"
                       :loading="certDomainsLoading"
-                      clearable
                       placeholder="从现有证书记录选择"
                       @update:value="(id: string | null) => pickCertRecord('sub', id)"
                     />
@@ -625,7 +623,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
 import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
-import { certMatchText, certRecordOptions, domainForCertRecord, isWildcardRecord, matchCertRecord, type CertMatch } from '@/utils/certMatch'
+import { certMatchText, certRecordOptions, domainAfterPickingCert, isWildcardRecord, matchCertRecord, proxyDomainError, selectedCertRecordId, type CertMatch } from '@/utils/certMatch'
 import { isDomain, isHost } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 import { useThemeStore } from '@/stores/theme'
@@ -699,6 +697,9 @@ const speedtestFormRef = ref<FormInst | null>(null)
 const certOptions = computed(() => certRecordOptions(certDomains.value))
 const apiCertMatch = computed(() => matchCertRecord(certDomains.value, form.api_domain))
 const subCertMatch = computed(() => matchCertRecord(certDomains.value, form.sub_domain))
+// 下拉选中状态由当前域名匹配到的记录派生（含基础设置同步过来的域名）
+const apiSelectedCertId = computed(() => selectedCertRecordId(certDomains.value, form.api_domain))
+const subSelectedCertId = computed(() => selectedCertRecordId(certDomains.value, form.sub_domain))
 
 function certMatchTagType(match: CertMatch): 'success' | 'warning' | 'error' | 'default' {
   if (!certDomainsLoaded.value) return 'default'
@@ -709,6 +710,7 @@ function certMatchTagType(match: CertMatch): 'success' | 'warning' | 'error' | '
     case 'missing':
       return 'warning'
     case 'none':
+    case 'invalid':
       return 'error'
     default:
       return 'default'
@@ -734,10 +736,15 @@ function pickCertRecord(target: 'api' | 'sub', id: string | null) {
   if (!id) return
   const record = certDomains.value.find((d) => d.id === id)
   if (!record) return
-  const domain = domainForCertRecord(record)
+  // 选证书不改域名：已有具体域名被该证书覆盖时保持不变，
+  // 只有为空/含 */不被覆盖时才填模板。
+  const current = target === 'api' ? form.api_domain : form.sub_domain
+  const domain = domainAfterPickingCert(record, current)
   if (target === 'api') form.api_domain = domain
   else form.sub_domain = domain
-  if (isWildcardRecord(record)) {
+  if (domain === current.trim() && domain) {
+    message.success(`域名 ${domain} 已由证书记录 ${record.domain} 覆盖，保持不变`)
+  } else if (isWildcardRecord(record)) {
     message.info(`已填入 ${domain}，请把 * 换成子域名前缀（如 ${target}.${domain.slice(2)}）`)
   }
   if (!record.enabled) {
@@ -990,12 +997,14 @@ async function exportConfig() {
 }
 
 async function enableSubNginx() {
-  if (!form.sub_domain.trim()) {
-    message.warning('请先填写订阅域名')
+  const domainErr = proxyDomainError(form.sub_domain, '订阅域名')
+  if (domainErr) {
+    message.warning(domainErr)
     return
   }
   applyingSubNginx.value = true
   subNginxResult.value = ''
+  let step = '保存域名设置'
   try {
     const updated = await desktopApi.updateSettings({
       sub_domain: form.sub_domain.trim(),
@@ -1003,12 +1012,13 @@ async function enableSubNginx() {
     })
     conn.status.sub_domain = updated.sub_domain
     conn.status.sub_path = updated.sub_path
+    step = '应用 Nginx 配置'
     const res = await desktopApi.applySubscriptionNginx()
     form.sub_nginx_enabled = res.enabled
     subNginxResult.value = `${res.message} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
     message.success(res.message)
   } catch (err) {
-    message.error('开启订阅 Nginx 反代失败: ' + formatError(err))
+    message.error(`开启订阅 Nginx 反代失败（${step}）: ` + formatError(err))
   } finally {
     applyingSubNginx.value = false
   }
@@ -1034,22 +1044,25 @@ async function copyText(text: string, label: string) {
 }
 
 async function enableAPINginx() {
-  if (!form.api_domain.trim()) {
-    message.warning('请先填写 API 域名')
+  const domainErr = proxyDomainError(form.api_domain, 'API 域名')
+  if (domainErr) {
+    message.warning(domainErr)
     return
   }
   applyingAPINginx.value = true
   apiNginxResult.value = ''
+  let step = '保存域名设置'
   try {
     await desktopApi.updateSettings({
       api_domain: form.api_domain.trim()
     })
+    step = '应用 Nginx 配置'
     const res = await desktopApi.applyAPINginx()
     form.api_nginx_enabled = res.enabled
     apiNginxResult.value = `${res.message} · 直连 URL：${res.direct_url} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
     message.success(res.message)
   } catch (err) {
-    message.error('开启 API 反代失败: ' + formatError(err))
+    message.error(`开启 API 反代失败（${step}）: ` + formatError(err))
   } finally {
     applyingAPINginx.value = false
   }
