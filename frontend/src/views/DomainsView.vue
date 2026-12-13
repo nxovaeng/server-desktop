@@ -27,8 +27,8 @@
           <n-select
             v-model:value="form.type"
             :options="[
-              { label: '直连域名 (direct - Nginx TLS)', value: 'direct' },
-              { label: 'CDN 优选/反代 (cdn)', value: 'cdn' }
+              { label: '直连（direct，灰云直达源站）', value: 'direct' },
+              { label: 'CDN（cdn，橙云经 Cloudflare 回源）', value: 'cdn' }
             ]"
           />
         </n-form-item>
@@ -80,8 +80,8 @@
             <n-select
               v-model:value="uploadForm.type"
               :options="[
-                { label: '直连域名 (direct)', value: 'direct' },
-                { label: 'CDN 反代 (cdn)', value: 'cdn' }
+                { label: '直连（direct，灰云直达源站）', value: 'direct' },
+                { label: 'CDN（cdn，橙云经 Cloudflare 回源）', value: 'cdn' }
               ]"
             />
           </n-form-item>
@@ -146,8 +146,8 @@
             <n-select
               v-model:value="issueForm.type"
               :options="[
-                { label: '直连域名 (direct)', value: 'direct' },
-                { label: 'CDN 反代 (cdn)', value: 'cdn' }
+                { label: '直连（direct，灰云直达源站）', value: 'direct' },
+                { label: 'CDN（cdn，橙云经 Cloudflare 回源）', value: 'cdn' }
               ]"
             />
           </n-form-item>
@@ -324,7 +324,7 @@ const rules: FormRules = {
       trigger: ['blur', 'input']
     }
   ],
-  // direct/cdn 都走 Nginx TLS，必须有证书与私钥路径
+  // direct/cdn 均须证书，xray 自终结 TLS（nginx stream 按 SNI 直通），必须有证书与私钥路径
   cert_path: {
     validator: (_rule, value) => {
       if (form.type !== 'direct' && form.type !== 'cdn') return true
