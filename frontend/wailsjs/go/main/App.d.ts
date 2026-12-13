@@ -6,9 +6,9 @@ import {local} from '../models';
 import {main} from '../models';
 import {store} from '../models';
 
-export function ApplyAPINginx():Promise<apiclient.APINginxResponse>;
+export function ApplyAPINginx(arg1:string):Promise<apiclient.APINginxResponse>;
 
-export function ApplySubscriptionNginx():Promise<apiclient.SubscriptionNginxResponse>;
+export function ApplySubscriptionNginx(arg1:string):Promise<apiclient.SubscriptionNginxResponse>;
 
 export function ApplyXrayConfig(arg1:boolean,arg2:boolean):Promise<apiclient.XrayApplyResponse>;
 

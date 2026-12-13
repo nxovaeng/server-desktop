@@ -949,14 +949,14 @@ func (a *App) GetAuditLogs(limit, offset int, method, q string) (apiclient.Audit
 
 // ===== Subscription Nginx & Cloudflare Tunnel =====
 
-func (a *App) ApplySubscriptionNginx() (apiclient.SubscriptionNginxResponse, error) {
+func (a *App) ApplySubscriptionNginx(certDomainID string) (apiclient.SubscriptionNginxResponse, error) {
 	c, err := a.client()
 	if err != nil {
 		return apiclient.SubscriptionNginxResponse{}, err
 	}
 	ctx, cancel := a.callCtx()
 	defer cancel()
-	return c.ApplySubscriptionNginx(ctx)
+	return c.ApplySubscriptionNginx(ctx, certDomainID)
 }
 
 func (a *App) DisableSubscriptionNginx() (apiclient.SubscriptionNginxResponse, error) {
@@ -969,14 +969,14 @@ func (a *App) DisableSubscriptionNginx() (apiclient.SubscriptionNginxResponse, e
 	return c.DisableSubscriptionNginx(ctx)
 }
 
-func (a *App) ApplyAPINginx() (apiclient.APINginxResponse, error) {
+func (a *App) ApplyAPINginx(certDomainID string) (apiclient.APINginxResponse, error) {
 	c, err := a.client()
 	if err != nil {
 		return apiclient.APINginxResponse{}, err
 	}
 	ctx, cancel := a.callCtx()
 	defer cancel()
-	return c.ApplyAPINginx(ctx)
+	return c.ApplyAPINginx(ctx, certDomainID)
 }
 
 func (a *App) DisableAPINginx() (apiclient.APINginxResponse, error) {

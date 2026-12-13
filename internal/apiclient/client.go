@@ -605,14 +605,14 @@ func (c *Client) GetAuditLogs(ctx context.Context, f AuditLogFilter) (AuditLogLi
 }
 
 // Subscription & API Nginx and Cloudflare Tunnel
-func (c *Client) ApplySubscriptionNginx(ctx context.Context) (SubscriptionNginxResponse, error) {
-	return doEnvelope[SubscriptionNginxResponse](ctx, c, http.MethodPost, "/api/v1/subscription/nginx", nil)
+func (c *Client) ApplySubscriptionNginx(ctx context.Context, certDomainID string) (SubscriptionNginxResponse, error) {
+	return doEnvelope[SubscriptionNginxResponse](ctx, c, http.MethodPost, "/api/v1/subscription/nginx", map[string]string{"cert_domain_id": certDomainID})
 }
 func (c *Client) DisableSubscriptionNginx(ctx context.Context) (SubscriptionNginxResponse, error) {
 	return doEnvelope[SubscriptionNginxResponse](ctx, c, http.MethodDelete, "/api/v1/subscription/nginx", nil)
 }
-func (c *Client) ApplyAPINginx(ctx context.Context) (APINginxResponse, error) {
-	return doEnvelope[APINginxResponse](ctx, c, http.MethodPost, "/api/v1/panel/nginx", nil)
+func (c *Client) ApplyAPINginx(ctx context.Context, certDomainID string) (APINginxResponse, error) {
+	return doEnvelope[APINginxResponse](ctx, c, http.MethodPost, "/api/v1/panel/nginx", map[string]string{"cert_domain_id": certDomainID})
 }
 func (c *Client) DisableAPINginx(ctx context.Context) (APINginxResponse, error) {
 	return doEnvelope[APINginxResponse](ctx, c, http.MethodDelete, "/api/v1/panel/nginx", nil)

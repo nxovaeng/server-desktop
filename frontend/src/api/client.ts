@@ -244,9 +244,9 @@ interface WailsAppBinding {
   StartLogsStream(serviceName: string, lines: number): Promise<void>
   StopLogsStream(): Promise<void>
   GetAuditLogs(limit: number, offset: number, method: string, q: string): Promise<AuditLogListResponse>
-  ApplySubscriptionNginx(): Promise<SubscriptionNginxResponse>
+  ApplySubscriptionNginx(certDomainID: string): Promise<SubscriptionNginxResponse>
   DisableSubscriptionNginx(): Promise<SubscriptionNginxResponse>
-  ApplyAPINginx(): Promise<APINginxResponse>
+  ApplyAPINginx(certDomainID: string): Promise<APINginxResponse>
   DisableAPINginx(): Promise<APINginxResponse>
   GetSpeedtestStatus(): Promise<SpeedtestStatus>
   UpdateSpeedtest(req: UpdateSpeedtestRequest): Promise<SpeedtestStatus>
@@ -452,9 +452,9 @@ const rawDesktopApi = {
   getAuditLogs: (limit = 100, offset = 0, method = '', q = '') =>
     getApp().GetAuditLogs(limit, offset, method, q),
 
-  applySubscriptionNginx: () => getApp().ApplySubscriptionNginx(),
+  applySubscriptionNginx: (certDomainID = '') => getApp().ApplySubscriptionNginx(certDomainID),
   disableSubscriptionNginx: () => getApp().DisableSubscriptionNginx(),
-  applyAPINginx: () => getApp().ApplyAPINginx(),
+  applyAPINginx: (certDomainID = '') => getApp().ApplyAPINginx(certDomainID),
   disableAPINginx: () => getApp().DisableAPINginx(),
   getSpeedtestStatus: () => getApp().GetSpeedtestStatus(),
   updateSpeedtest: (req: UpdateSpeedtestRequest) => getApp().UpdateSpeedtest(req),

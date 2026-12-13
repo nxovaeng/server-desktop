@@ -47,6 +47,18 @@ describe('域名与 Nginx 反代页签', () => {
     expect(src).toContain("proxyDomainError(form.api_domain, 'API 域名')")
   })
 
+  it('订阅/API 域名单值只读，基础参数修改；路径仍可编辑', () => {
+    expect(proxyTab).toMatch(/v-model:value="form\.sub_domain"[^>]*readonly/)
+    expect(proxyTab).toMatch(/v-model:value="form\.api_domain"[^>]*readonly/)
+    expect(proxyTab).toContain('不支持多订阅地址')
+    expect(proxyTab).not.toMatch(/v-model:value="form\.sub_path"[^>]*readonly/)
+  })
+
+  it('开启时把下拉选中的证书记录 ID 传给后端，不按域名重查', () => {
+    expect(src).toContain("applySubscriptionNginx(subSelectedCertId.value ?? '')")
+    expect(src).toContain("applyAPINginx(apiSelectedCertId.value ?? '')")
+  })
+
   it('开启失败透传后端具体原因', () => {
     expect(src).toContain('开启订阅 Nginx 反代失败（${step}）')
     expect(src).toContain('开启 API 反代失败（${step}）')

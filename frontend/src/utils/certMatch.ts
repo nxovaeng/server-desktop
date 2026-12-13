@@ -104,8 +104,8 @@ export function certMatchText(match: CertMatch, host: string): string {
       return `域名 ${target} 含 *，请把 * 换成具体子域名前缀后再开启反代`
     case 'matched':
       return match.via === 'exact'
-        ? `已匹配证书记录 ${match.record!.domain}（精确匹配）`
-        : `已匹配通配符证书记录 ${match.record!.domain}（覆盖一层子域）`
+        ? `已匹配证书记录 ${match.record!.domain}（精确匹配，文件以服务器校验为准）`
+        : `已匹配通配符证书记录 ${match.record!.domain}（覆盖一层子域，文件以服务器校验为准）`
     case 'disabled':
       return `匹配记录 ${match.record!.domain} 已禁用，请先在「域名证书」启用它`
     case 'missing':

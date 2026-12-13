@@ -275,7 +275,7 @@
               <n-form label-placement="left" label-width="110" size="small">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <n-form-item label="API 域名" :show-feedback="false">
-                    <n-input v-model:value="form.api_domain" class="mono" placeholder="api.example.com（与「基础参数」API 直连域名同一字段，开启时自动保存）" />
+                    <n-input v-model:value="form.api_domain" class="mono" readonly placeholder="api.example.com（单值，在「基础参数」API 直连域名修改）" />
                   </n-form-item>
                   <n-form-item label="证书记录" :show-feedback="false">
                     <n-select
@@ -342,7 +342,7 @@
               <n-form label-placement="left" label-width="110" size="small">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <n-form-item label="订阅域名" :show-feedback="false">
-                    <n-input v-model:value="form.sub_domain" class="mono" placeholder="sub.example.com（与「基础参数」订阅域名同一字段，开启时自动保存）" />
+                    <n-input v-model:value="form.sub_domain" class="mono" readonly placeholder="sub.example.com（单值，不支持多订阅地址，在「基础参数」订阅域名修改）" />
                   </n-form-item>
                   <n-form-item label="订阅路径前缀" :show-feedback="false">
                     <n-input v-model:value="form.sub_path" class="mono" placeholder="/d" />
@@ -364,7 +364,7 @@
                 </n-tag>
               </div>
               <n-alert type="info" size="small">
-                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；会自动从「域名证书」中精确匹配或通配符匹配 TLS 证书。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
+                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；开启时把上方下拉选中的证书记录传给后端按该记录生成配置，不再按域名重查。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
               <div v-if="subNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ subNginxResult }}
@@ -1013,7 +1013,7 @@ async function enableSubNginx() {
     conn.status.sub_domain = updated.sub_domain
     conn.status.sub_path = updated.sub_path
     step = '应用 Nginx 配置'
-    const res = await desktopApi.applySubscriptionNginx()
+    const res = await desktopApi.applySubscriptionNginx(subSelectedCertId.value ?? '')
     form.sub_nginx_enabled = res.enabled
     subNginxResult.value = `${res.message} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
     message.success(res.message)
@@ -1057,7 +1057,7 @@ async function enableAPINginx() {
       api_domain: form.api_domain.trim()
     })
     step = '应用 Nginx 配置'
-    const res = await desktopApi.applyAPINginx()
+    const res = await desktopApi.applyAPINginx(apiSelectedCertId.value ?? '')
     form.api_nginx_enabled = res.enabled
     apiNginxResult.value = `${res.message} · 直连 URL：${res.direct_url} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
     message.success(res.message)
