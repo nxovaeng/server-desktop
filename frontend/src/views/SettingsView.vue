@@ -257,7 +257,7 @@
                     :loading="applyingAPINginx"
                     @click="enableAPINginx"
                   >
-                    保存域名并开启 API 反代
+                    开启 API 反代
                   </n-button>
                   <n-button
                     v-if="form.api_nginx_enabled"
@@ -272,8 +272,13 @@
                   </n-button>
                 </div>
               </div>
+              <n-form label-placement="left" label-width="110" size="small">
+                <n-form-item label="API 域名" :show-feedback="false">
+                  <n-input v-model:value="form.api_domain" class="mono" placeholder="api.example.com（与「基础参数」API 直连域名同一字段，开启时自动保存）" />
+                </n-form-item>
+              </n-form>
               <n-alert type="info" size="small">
-                生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。该域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与订阅域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
+                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。该域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与订阅域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
               <div v-if="apiNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ apiNginxResult }}
@@ -303,7 +308,7 @@
                     :loading="applyingSubNginx"
                     @click="enableSubNginx"
                   >
-                    保存域名并应用订阅 Nginx
+                    开启订阅 Nginx 反代
                   </n-button>
                   <n-button
                     v-if="form.sub_nginx_enabled"
@@ -318,8 +323,18 @@
                   </n-button>
                 </div>
               </div>
+              <n-form label-placement="left" label-width="110" size="small">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <n-form-item label="订阅域名" :show-feedback="false">
+                    <n-input v-model:value="form.sub_domain" class="mono" placeholder="sub.example.com（与「基础参数」订阅域名同一字段，开启时自动保存）" />
+                  </n-form-item>
+                  <n-form-item label="订阅路径前缀" :show-feedback="false">
+                    <n-input v-model:value="form.sub_path" class="mono" placeholder="/d" />
+                  </n-form-item>
+                </div>
+              </n-form>
               <n-alert type="info" size="small">
-                仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；会自动从「域名证书管理」中精确匹配或通配符匹配 TLS 证书。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
+                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；会自动从「域名证书」中精确匹配或通配符匹配 TLS 证书。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
               </n-alert>
               <div v-if="subNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ subNginxResult }}
@@ -889,7 +904,7 @@ async function exportConfig() {
 
 async function enableSubNginx() {
   if (!form.sub_domain.trim()) {
-    message.warning('请先在「基础参数与策略」填写订阅域名 (Sub Domain)')
+    message.warning('请先填写订阅域名')
     return
   }
   applyingSubNginx.value = true
@@ -906,7 +921,7 @@ async function enableSubNginx() {
     subNginxResult.value = `${res.message} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
     message.success(res.message)
   } catch (err) {
-    message.error('应用订阅 Nginx 失败: ' + formatError(err))
+    message.error('开启订阅 Nginx 反代失败: ' + formatError(err))
   } finally {
     applyingSubNginx.value = false
   }
@@ -933,7 +948,7 @@ async function copyText(text: string, label: string) {
 
 async function enableAPINginx() {
   if (!form.api_domain.trim()) {
-    message.warning('请先在「基础参数与策略」填写 API 直连域名')
+    message.warning('请先填写 API 域名')
     return
   }
   applyingAPINginx.value = true
@@ -947,7 +962,7 @@ async function enableAPINginx() {
     apiNginxResult.value = `${res.message} · 直连 URL：${res.direct_url} · 匹配证书：${res.matched_cert_domain} · 配置文件：${res.config_path}`
     message.success(res.message)
   } catch (err) {
-    message.error('应用 API Nginx 反代失败: ' + formatError(err))
+    message.error('开启 API 反代失败: ' + formatError(err))
   } finally {
     applyingAPINginx.value = false
   }

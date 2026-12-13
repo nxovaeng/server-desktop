@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+// 「域名与 Nginx 反代」页回归：按钮应为「开启…反代」，域名输入直接在卡内
+// （与基础参数同一 form 字段），且明示证书前置条件。SettingsView 挂载依赖
+// 多，这里按源码断言文案与绑定。
+const src = readFileSync('src/views/SettingsView.vue', 'utf-8')
+const proxyTab = src.slice(src.indexOf('name="proxy"'), src.indexOf('name="tunnel"'))
+
+describe('域名与 Nginx 反代页签', () => {
+  it('按钮为开启 API 反代 / 开启订阅 Nginx 反代，无旧文案', () => {
+    expect(proxyTab).toContain('开启 API 反代')
+    expect(proxyTab).toContain('开启订阅 Nginx 反代')
+    expect(src).not.toContain('保存域名并开启 API 反代')
+    expect(src).not.toContain('保存域名并应用订阅 Nginx')
+  })
+
+  it('两卡内直接有域名输入，绑定同一 form 字段', () => {
+    expect(proxyTab).toContain('v-model:value="form.api_domain"')
+    expect(proxyTab).toContain('v-model:value="form.sub_domain"')
+    expect(proxyTab).toContain('v-model:value="form.sub_path"')
+  })
+
+  it('明示证书前置条件', () => {
+    expect(proxyTab.match(/前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录/g)).toHaveLength(2)
+  })
+
+  it('开启失败透传后端具体原因', () => {
+    expect(src).toContain("message.error('开启订阅 Nginx 反代失败: ' + formatError(err))")
+    expect(src).toContain("message.error('开启 API 反代失败: ' + formatError(err))")
+  })
+})
