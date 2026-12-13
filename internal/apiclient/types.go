@@ -210,16 +210,15 @@ type DomainSummaryDTO struct {
 }
 
 // InboundEndpointDTO is one preferred connect address of an inbound.
-// Mode is the client-side xhttp mode for this endpoint
-// (packet-up/stream-up/stream-one); empty for other transports.
+// Only address/port/mode vary per endpoint; SNI/Host/Path are always
+// derived from the inbound by the server. Mode is the client-side
+// xhttp mode (packet-up/stream-up/stream-one); empty for other
+// transports.
 type InboundEndpointDTO struct {
 	ID        string `json:"id"`
 	Remark    string `json:"remark"`
 	Address   string `json:"address"`
 	Port      int    `json:"port"`
-	SNI       string `json:"sni"`
-	Host      string `json:"host"`
-	Path      string `json:"path"`
 	Mode      string `json:"mode"`
 	Enabled   bool   `json:"enabled"`
 	SortOrder int    `json:"sort_order"`

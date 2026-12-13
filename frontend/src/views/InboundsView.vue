@@ -91,7 +91,7 @@
                 <li v-if="form.transport === 'grpc'">开启 gRPC（Network → gRPC）</li>
                 <li v-if="form.transport === 'xhttp'">Cache Rules 按 /x/ 前缀匹配设为 Bypass 禁缓存（xhttp path 固定 /x/ 前缀）</li>
                 <li v-else>路径前缀缓存规则设为 Bypass（Cache Rules）</li>
-                <li>回源 Host / SNI 与下方端点条目一致</li>
+                <li>回源 SNI / Host 用上方关联域名（端点只变连接地址，不改 SNI/Host/路径）</li>
               </ul>
             </n-alert>
           </n-form-item>
@@ -101,7 +101,7 @@
           <n-form-item label="连接端点">
             <div class="w-full space-y-2">
               <div class="text-xs text-muted">
-                多优选域名/地址，订阅按启用条目逐条展开；不添加则按关联域名/SNI 生成单条（packet-up）。SNI/Host/路径留空=继承入站配置；xhttp 的 mode 按条目选，CDN 条目用 packet-up、直连条目可用 stream-up/stream-one。
+                多优选域名/地址，订阅按启用条目逐条展开；不添加则按关联域名/SNI 生成单条（packet-up）。端点只变连接地址/端口/mode，SNI 恒为关联域名、路径恒为入站路径、Host 自动派生；xhttp 的 mode 按条目选，CDN 条目用 packet-up、直连条目可用 stream-up/stream-one。
               </div>
               <div
                 v-for="(ep, i) in form.endpoints"
@@ -130,35 +130,11 @@
                     :status="endpointFieldStatus(i, 'port')"
                   />
                 </div>
-                <div class="flex gap-2">
-                  <n-input
-                    v-model:value="ep.sni"
-                    placeholder="SNI（空=继承）"
-                    class="flex-1"
-                    :status="endpointFieldStatus(i, 'sni')"
-                  />
-                  <n-input
-                    v-model:value="ep.host"
-                    placeholder="Host（空=继承）"
-                    class="flex-1"
-                    :status="endpointFieldStatus(i, 'host')"
-                  />
-                  <n-input
-                    v-model:value="ep.path"
-                    :disabled="form.transport === 'grpc'"
-                    :placeholder="form.transport === 'grpc' ? 'gRPC 共用 ServiceName' : form.transport === 'xhttp' ? '路径 /x/ 前缀（空=继承）' : '路径（空=继承）'"
-                    class="flex-1"
-                    :status="endpointFieldStatus(i, 'path')"
-                  />
-                </div>
                 <div v-if="form.transport === 'xhttp'" class="flex items-center gap-2">
                   <n-select v-model:value="ep.mode" :options="XHTTP_MODES" class="w-[220px]" />
                   <span class="text-xs text-muted">
                     {{ XHTTP_MODES.find((m) => m.value === ep.mode)?.hint }}
                   </span>
-                </div>
-                <div v-if="form.transport === 'grpc'" class="text-xs text-muted">
-                  gRPC 端点不支持覆盖路径，多域名共用上方 ServiceName。
                 </div>
                 <div v-for="msg in endpointRowErrors(i)" :key="msg" class="text-xs text-red-500">{{ msg }}</div>
               </div>

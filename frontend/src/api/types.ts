@@ -197,15 +197,13 @@ export type XhttpMode = 'packet-up' | 'stream-up' | 'stream-one'
 export type DomainType = 'direct' | 'cdn'
 
 // 入站连接端点（多优选域名）：Create/Update 整表替换，Get/List 返回。
-// sni/host/path 为空表示继承入站级配置；grpc 入站 path 必须为空
-// （serviceName 不能按域名覆盖，后端保存即拒）。mode 仅 xhttp 端点可填。
+// 只变连接面 address/port/mode；SNI 恒为入站实际域名、path 恒为入站
+// path、Host 按传输派生（xhttp 留空取 SNI、ws 等于 SNI 域名），
+// 均不可按端点修改。mode 仅 xhttp 端点可填。
 export interface InboundEndpointDTO {
   remark: string
   address: string
   port: number
-  sni: string
-  host: string
-  path: string
   mode: XhttpMode | ''
   enabled: boolean
   sort_order: number

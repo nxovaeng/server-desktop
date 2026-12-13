@@ -688,9 +688,6 @@ export namespace apiclient {
 	    remark: string;
 	    address: string;
 	    port: number;
-	    sni: string;
-	    host: string;
-	    path: string;
 	    mode: string;
 	    enabled: boolean;
 	    sort_order: number;
@@ -705,9 +702,6 @@ export namespace apiclient {
 	        this.remark = source["remark"];
 	        this.address = source["address"];
 	        this.port = source["port"];
-	        this.sni = source["sni"];
-	        this.host = source["host"];
-	        this.path = source["path"];
 	        this.mode = source["mode"];
 	        this.enabled = source["enabled"];
 	        this.sort_order = source["sort_order"];

@@ -43,8 +43,11 @@ describe('normalizeXhttpMode', () => {
 })
 
 describe('validateEndpoints', () => {
-  it('合法条目（含 IP 地址、空 sni/host/path 继承）无错误', () => {
-    expect(validateEndpoints([ep(), ep({ address: '1.2.3.4', sni: 'a.example.com', host: 'b.example.com', path: '/x' })], 'xhttp')).toEqual([])
+  it('合法条目（含 IP 地址）无错误；端点只有 address/port/mode，无 sni/host/path 字段', () => {
+    expect(validateEndpoints([ep(), ep({ address: '1.2.3.4', port: 8443 })], 'xhttp')).toEqual([])
+    expect(Object.keys(emptyEndpoint()).sort()).toEqual(
+      ['address', 'enabled', 'mode', 'port', 'remark', 'sort_order'].sort()
+    )
     expect(validateEndpoints([], 'xhttp')).toEqual([])
   })
 
@@ -62,18 +65,6 @@ describe('validateEndpoints', () => {
       expect(errs.map((e) => e.field)).toEqual(['port'])
     }
     expect(validateEndpoints([ep({ port: 8443 })], 'xhttp')).toEqual([])
-  })
-
-  it('sni/host 非空须域名且不接受泛域名', () => {
-    const errs = validateEndpoints([ep({ sni: '*.example.com', host: 'bad host' })], 'xhttp')
-    expect(errs.map((e) => e.field)).toEqual(['sni', 'host'])
-  })
-
-  it('ws path 非空须 / 开头；xhttp 允许不带 /（后端归一 /x/）；grpc 时 path 非空直接报错', () => {
-    expect(validateEndpoints([ep({ path: 'abc' })], 'ws').map((e) => e.field)).toEqual(['path'])
-    expect(validateEndpoints([ep({ path: 'abc' })], 'xhttp')).toEqual([])
-    expect(validateEndpoints([ep({ path: '/abc' })], 'grpc').map((e) => e.field)).toEqual(['path'])
-    expect(validateEndpoints([ep({ path: '', mode: '' })], 'grpc')).toEqual([])
   })
 
   it('mode 仅 xhttp 端点可填且须三值之一', () => {
@@ -96,12 +87,15 @@ describe('endpointsFromDTO / normalizeEndpointsForSave', () => {
     expect(endpointsFromDTO(null)).toEqual([])
   })
 
-  it('保存归一化：trim、sort_order 按行序、grpc 清空 path 与 mode', () => {
+  it('保存归一化：trim、sort_order 按行序、grpc 清空 mode', () => {
     const out = normalizeEndpointsForSave(
-      [ep({ address: ' a.example.com ', path: '/x', mode: 'stream-up', sort_order: 9 }), ep({ address: 'b.example.com', enabled: false })],
+      [ep({ address: ' a.example.com ', mode: 'stream-up', sort_order: 9 }), ep({ address: 'b.example.com', enabled: false })],
       'grpc'
     )
-    expect(out[0]).toMatchObject({ address: 'a.example.com', path: '', mode: '', sort_order: 0 })
+    expect(out[0]).toMatchObject({ address: 'a.example.com', mode: '', sort_order: 0 })
+    expect(out[0]).not.toHaveProperty('sni')
+    expect(out[0]).not.toHaveProperty('host')
+    expect(out[0]).not.toHaveProperty('path')
     expect(out[1]).toMatchObject({ sort_order: 1, enabled: false, mode: '' })
   })
 
@@ -117,14 +111,5 @@ describe('endpointsFromDTO / normalizeEndpointsForSave', () => {
 describe('xhttp path 固定前缀 /x/', () => {
   it('前缀常量与后端镜像同值', () => {
     expect(XHTTP_PATH_PREFIX).toBe('/x/')
-  })
-  it('xhttp endpoint path 允许不带 / 输入（后端归一），非法字符仍拦', () => {
-    expect(validateEndpoints([ep({ path: 'abc' })], 'xhttp')).toEqual([])
-    expect(validateEndpoints([ep({ path: '/x/abc' })], 'xhttp')).toEqual([])
-    expect(validateEndpoints([ep({ path: 'a b' })], 'xhttp').some((e) => e.field === 'path')).toBe(true)
-  })
-  it('ws endpoint path 仍须 / 开头', () => {
-    expect(validateEndpoints([ep({ path: 'abc' })], 'ws').some((e) => e.field === 'path')).toBe(true)
-    expect(validateEndpoints([ep({ path: '/abc' })], 'ws')).toEqual([])
   })
 })
