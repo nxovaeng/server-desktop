@@ -387,3 +387,77 @@ func TestStreamLogsNilHandlerIsError(t *testing.T) {
 		t.Fatal("StreamLogs with nil onEvent returned nil error")
 	}
 }
+
+func TestFrontModeEndpoints(t *testing.T) {
+	var got []string
+	var switchBody string
+	c, srv := newTestClient(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.RequestURI())
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/nginx/front-mode":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"front_mode":"http","applied_front_mode":"stream","dirty":true,"precheck":{"current_mode":"http","applied_mode":"stream","target_mode":"stream","ok":true,"already_in_mode":false,"checks":[],"warnings":[],"errors":[],"domains":[],"files":{"create":[],"update":[],"delete":[]}}}}`))
+		case "/api/v1/nginx/front-mode/precheck":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"current_mode":"stream","applied_mode":"stream","target_mode":"http","ok":false,"already_in_mode":false,"checks":[{"key":"cert","status":"error","message":"no cert","details":["d1"]}],"warnings":["w1"],"errors":["no cert"],"domains":[{"domain":"node.example.com","cert_domain":"*.example.com","cert_path":"/etc/ssl/fullchain.pem","locations":[{"prefix":"/x/","kind":"xhttp","label":"in"}],"manual_locations":true}],"files":{"create":["a.conf"],"update":[],"delete":["stream.conf"]}}}`))
+		case "/api/v1/nginx/front-mode/switch":
+			buf := make([]byte, 256)
+			n, _ := r.Body.Read(buf)
+			switchBody = string(buf[:n])
+			_, _ = w.Write([]byte(`{"success":true,"data":{"applied":false,"rolled_back":true,"current_mode":"stream","target_mode":"http","front_mode":"stream","nginx_restarted":true,"xray_restarted":false,"warnings":["w1"],"message":"rolled back","preview":null}}`))
+		case "/api/v1/settings":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"panel_title":"X","front_mode":"http"}}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	defer srv.Close()
+
+	st, err := c.GetFrontMode(context.Background())
+	if err != nil {
+		t.Fatalf("GetFrontMode: %v", err)
+	}
+	if st.FrontMode != "http" || st.AppliedFrontMode != "stream" || !st.Dirty || st.Precheck == nil || st.Precheck.TargetMode != "stream" {
+		t.Fatalf("status = %+v, want http/stream dirty with precheck", st)
+	}
+	pv, err := c.PrecheckFrontMode(context.Background(), "http")
+	if err != nil {
+		t.Fatalf("PrecheckFrontMode: %v", err)
+	}
+	if pv.OK || len(pv.Checks) != 1 || pv.Checks[0].Status != "error" || len(pv.Domains) != 1 ||
+		pv.Domains[0].Locations[0].Kind != "xhttp" || !pv.Domains[0].ManualLocations ||
+		len(pv.Files.Create) != 1 || len(pv.Files.Delete) != 1 {
+		t.Fatalf("precheck = %+v, want error check + domain/location + files", pv)
+	}
+	res, err := c.SwitchFrontMode(context.Background(), "http")
+	if err != nil {
+		t.Fatalf("SwitchFrontMode: %v", err)
+	}
+	if res.Applied || !res.RolledBack || res.FrontMode != "stream" || !res.NginxRestarted || res.XrayRestarted {
+		t.Fatalf("switch = %+v, want rolled_back outcome preserved", res)
+	}
+	if switchBody != `{"front_mode":"http"}` {
+		t.Fatalf("switch body = %s, want {\"front_mode\":\"http\"}", switchBody)
+	}
+	settings, err := c.GetSettings(context.Background())
+	if err != nil {
+		t.Fatalf("GetSettings: %v", err)
+	}
+	if settings.FrontMode != "http" {
+		t.Fatalf("settings.front_mode = %q, want http", settings.FrontMode)
+	}
+	want := []string{
+		"GET /api/v1/nginx/front-mode",
+		"GET /api/v1/nginx/front-mode/precheck?target=http",
+		"POST /api/v1/nginx/front-mode/switch",
+		"GET /api/v1/settings",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("requests = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("requests = %v, want %v", got, want)
+		}
+	}
+}

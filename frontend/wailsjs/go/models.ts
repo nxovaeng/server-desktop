@@ -559,6 +559,226 @@ export namespace apiclient {
 	        this.enabled = source["enabled"];
 	    }
 	}
+	export class FrontModeCheck {
+	    key: string;
+	    status: string;
+	    message: string;
+	    details: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModeCheck(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.status = source["status"];
+	        this.message = source["message"];
+	        this.details = source["details"];
+	    }
+	}
+	export class FrontModeDomainPreview {
+	    domain: string;
+	    cert_domain: string;
+	    cert_path: string;
+	    locations: FrontModeLocationPreview[];
+	    manual_locations: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModeDomainPreview(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.domain = source["domain"];
+	        this.cert_domain = source["cert_domain"];
+	        this.cert_path = source["cert_path"];
+	        this.locations = this.convertValues(source["locations"], FrontModeLocationPreview);
+	        this.manual_locations = source["manual_locations"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FrontModeFileChanges {
+	    create: string[];
+	    update: string[];
+	    delete: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModeFileChanges(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.create = source["create"];
+	        this.update = source["update"];
+	        this.delete = source["delete"];
+	    }
+	}
+	export class FrontModeLocationPreview {
+	    prefix: string;
+	    kind: string;
+	    label: string;
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModeLocationPreview(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.prefix = source["prefix"];
+	        this.kind = source["kind"];
+	        this.label = source["label"];
+	    }
+	}
+	export class FrontModePrecheckReport {
+	    current_mode: string;
+	    applied_mode: string;
+	    target_mode: string;
+	    ok: boolean;
+	    already_in_mode: boolean;
+	    checks: FrontModeCheck[];
+	    warnings: string[];
+	    errors: string[];
+	    domains: FrontModeDomainPreview[];
+	    files: FrontModeFileChanges;
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModePrecheckReport(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.current_mode = source["current_mode"];
+	        this.applied_mode = source["applied_mode"];
+	        this.target_mode = source["target_mode"];
+	        this.ok = source["ok"];
+	        this.already_in_mode = source["already_in_mode"];
+	        this.checks = this.convertValues(source["checks"], FrontModeCheck);
+	        this.warnings = source["warnings"];
+	        this.errors = source["errors"];
+	        this.domains = this.convertValues(source["domains"], FrontModeDomainPreview);
+	        this.files = this.convertValues(source["files"], FrontModeFileChanges);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FrontModeStatus {
+	    front_mode: string;
+	    applied_front_mode: string;
+	    dirty: boolean;
+	    precheck: FrontModePrecheckReport;
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModeStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.front_mode = source["front_mode"];
+	        this.applied_front_mode = source["applied_front_mode"];
+	        this.dirty = source["dirty"];
+	        this.precheck = this.convertValues(source["precheck"], FrontModePrecheckReport);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FrontModeSwitchResponse {
+	    applied: boolean;
+	    rolled_back: boolean;
+	    current_mode: string;
+	    target_mode: string;
+	    front_mode: string;
+	    nginx_restarted: boolean;
+	    xray_restarted: boolean;
+	    warnings: string[];
+	    message: string;
+	    preview: FrontModePrecheckReport;
+
+	    static createFrom(source: any = {}) {
+	        return new FrontModeSwitchResponse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.applied = source["applied"];
+	        this.rolled_back = source["rolled_back"];
+	        this.current_mode = source["current_mode"];
+	        this.target_mode = source["target_mode"];
+	        this.front_mode = source["front_mode"];
+	        this.nginx_restarted = source["nginx_restarted"];
+	        this.xray_restarted = source["xray_restarted"];
+	        this.warnings = source["warnings"];
+	        this.message = source["message"];
+	        this.preview = this.convertValues(source["preview"], FrontModePrecheckReport);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class GeoDataInfo {
 	    geosite_available: boolean;
 	    geoip_available: boolean;
@@ -1517,6 +1737,7 @@ export namespace apiclient {
 	    monthly_net_baseline_sent: string;
 	    monthly_net_baseline_recv: string;
 	    monthly_net_baseline_month: string;
+	    front_mode: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SettingsDTO(source);
@@ -1538,9 +1759,11 @@ export namespace apiclient {
 	        this.default_expire_days = source["default_expire_days"];
 	        this.direct_domain_strategy = source["direct_domain_strategy"];
 	        this.cn_ip_fallback = source["cn_ip_fallback"];
+	        this.front_mode = source["front_mode"];
 	        this.monthly_net_baseline_sent = source["monthly_net_baseline_sent"];
 	        this.monthly_net_baseline_recv = source["monthly_net_baseline_recv"];
 	        this.monthly_net_baseline_month = source["monthly_net_baseline_month"];
+	        this.front_mode = source["front_mode"];
 	    }
 	}
 	export class SpeedtestStatus {
@@ -1734,6 +1957,7 @@ export namespace apiclient {
 	    default_expire_days?: number;
 	    direct_domain_strategy?: string;
 	    cn_ip_fallback?: string;
+	    front_mode?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new UpdateSettingsRequest(source);

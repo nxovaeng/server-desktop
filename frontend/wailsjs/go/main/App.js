@@ -158,6 +158,10 @@ export function GetDomain(arg1) {
   return window['go']['main']['App']['GetDomain'](arg1);
 }
 
+export function GetFrontMode() {
+  return window['go']['main']['App']['GetFrontMode']();
+}
+
 export function GetGeoData() {
   return window['go']['main']['App']['GetGeoData']();
 }
@@ -314,6 +318,10 @@ export function ParseWireGuardOutbound(arg1) {
   return window['go']['main']['App']['ParseWireGuardOutbound'](arg1);
 }
 
+export function PrecheckFrontMode(arg1) {
+  return window['go']['main']['App']['PrecheckFrontMode'](arg1);
+}
+
 export function PreviewStreamIncludeFix() {
   return window['go']['main']['App']['PreviewStreamIncludeFix']();
 }
@@ -360,6 +368,10 @@ export function StopLogsStream() {
 
 export function StopSpeedtest() {
   return window['go']['main']['App']['StopSpeedtest']();
+}
+
+export function SwitchFrontMode(arg1) {
+  return window['go']['main']['App']['SwitchFrontMode'](arg1);
 }
 
 export function TestLatency() {

@@ -84,16 +84,7 @@
             <n-select v-model:value="form.domain_id" :options="domainOptions" clearable placeholder="无（免 Nginx / 隧道模式）" />
           </n-form-item>
           <n-form-item v-if="selectedDomain?.type === 'cdn'" label="CDN 侧清单">
-            <n-alert type="info" :show-icon="false" class="w-full">
-              <ul class="list-disc pl-4 text-xs space-y-0.5">
-                <li>域名开橙云（Proxied）</li>
-                <li>开启 HTTP/2 to origin（回源 HTTP/2）</li>
-                <li v-if="form.transport === 'grpc'">开启 gRPC（Network → gRPC）</li>
-                <li v-if="form.transport === 'xhttp'">Cache Rules 按 /x/ 前缀匹配设为 Bypass 禁缓存（xhttp path 固定 /x/ 前缀）</li>
-                <li v-else>路径前缀缓存规则设为 Bypass（Cache Rules）</li>
-                <li>回源 SNI / Host 用上方关联域名（端点只变连接地址，不改 SNI/Host/路径）</li>
-              </ul>
-            </n-alert>
+            <CdnChecklist :transport="form.transport" :front-mode="frontMode" />
           </n-form-item>
           <n-form-item v-if="!form.domain_id" label="自定义 SNI" path="custom_sni">
             <n-input v-model:value="form.custom_sni" placeholder="纯隧道模式（如 CF Tunnel）填写实际域名" />
@@ -230,6 +221,7 @@ import {
   type EndpointFieldError,
   type InboundPreset
 } from '@/utils/inboundEndpoints'
+import CdnChecklist from '@/components/CdnChecklist.vue'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -238,6 +230,8 @@ const message = useMessage()
 const inbounds = ref<InboundDTO[]>([])
 const domains = ref<DomainDTO[]>([])
 const loading = ref(false)
+// 全局前置模式（CDN 清单按模式切换文案）；拉不到按 stream
+const frontMode = ref('stream')
 const saving = ref(false)
 const showModal = ref(false)
 const editingId = ref('')
@@ -463,6 +457,12 @@ async function load() {
     const [inbRes, domRes] = await Promise.all([desktopApi.listInbounds(), desktopApi.listDomains()])
     inbounds.value = inbRes.inbounds
     domains.value = domRes.domains
+    // CDN 清单文案按前置模式；旧后端无此接口时保持 stream 清单
+    try {
+      frontMode.value = (await desktopApi.getFrontMode()).front_mode || 'stream'
+    } catch {
+      frontMode.value = 'stream'
+    }
   } catch (err) {
     message.error('加载入站失败: ' + formatError(err))
   } finally {

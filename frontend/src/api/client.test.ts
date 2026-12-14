@@ -192,6 +192,25 @@ describe('stream 引用绑定转发', () => {
   })
 })
 
+describe('front-mode 绑定转发', () => {
+  afterEach(() => {
+    removeBridge()
+    setUnauthorizedHandler(null)
+  })
+
+  it('getFrontMode / precheckFrontMode / switchFrontMode 转发到同名绑定并透传参数', async () => {
+    const get = vi.fn(() => Promise.resolve({ front_mode: 'stream', applied_front_mode: 'stream', dirty: false }))
+    const precheck = vi.fn(() => Promise.resolve({ target_mode: 'http', ok: true }))
+    const sw = vi.fn(() => Promise.resolve({ applied: true, front_mode: 'http' }))
+    installBridge({ GetFrontMode: get, PrecheckFrontMode: precheck, SwitchFrontMode: sw })
+    await expect(desktopApi.getFrontMode()).resolves.toMatchObject({ front_mode: 'stream' })
+    await expect(desktopApi.precheckFrontMode('http')).resolves.toMatchObject({ target_mode: 'http' })
+    await expect(desktopApi.switchFrontMode('http')).resolves.toMatchObject({ applied: true })
+    expect(precheck).toHaveBeenCalledWith('http')
+    expect(sw).toHaveBeenCalledWith('http')
+  })
+})
+
 describe('formatError / formatBytes / formatUptime', () => {
   it('formatError 透传 Error message、字符串与任意值', () => {
     expect(formatError(new Error('oops'))).toBe('oops')

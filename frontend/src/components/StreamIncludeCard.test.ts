@@ -57,9 +57,9 @@ function previewOf(partial: Partial<StreamIncludePreview>): StreamIncludePreview
   }
 }
 
-async function mountCard(active = true): Promise<VueWrapper> {
+async function mountCard(active = true, frontMode = 'stream'): Promise<VueWrapper> {
   const wrapper = mount(StreamIncludeCard, {
-    props: { active, connected: true },
+    props: { active, connected: true, frontMode },
     global: { components: naiveStubs }
   })
   await flushPromises()
@@ -215,6 +215,24 @@ describe('StreamIncludeCard', () => {
     )
     expect(wrapper.find('pre').exists()).toBe(true)
     expect(messageStub.success).not.toHaveBeenCalled()
+  })
+
+  it('http 模式：改显 http 443 状态，不拉 stream 状态、不引导修 include', async () => {
+    const wrapper = await mountCard(true, 'http')
+    expect(apiStubs.getStreamIncludeStatus).not.toHaveBeenCalled()
+    const text = wrapper.text()
+    expect(text).toContain('http 模式：nginx 在 443 终结 TLS，按 location 分流')
+    expect(text).toContain('grpc_pass')
+    expect(text).toContain('无需引用 stream.d')
+    expect(text).not.toContain('预览并修复 nginx.conf')
+    expect(text).not.toContain('443 SNI 分流未加载')
+    // 切回 stream 后补拉 stream 状态
+    apiStubs.getStreamIncludeStatus.mockResolvedValue(statusOf({ status: 'ready', managed: true }))
+    await wrapper.setProps({ frontMode: 'stream' })
+    await flushPromises()
+    await nextTick()
+    expect(apiStubs.getStreamIncludeStatus).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('stream 引用已就绪')
   })
 
   it('页签未激活不拉状态，切到反代页签（active 变 true）才拉', async () => {

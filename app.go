@@ -1019,6 +1019,36 @@ func (a *App) ApplyStreamIncludeFix() (apiclient.StreamIncludeApplyResult, error
 	return c.ApplyStreamIncludeFix(ctx)
 }
 
+func (a *App) GetFrontMode() (apiclient.FrontModeStatus, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.FrontModeStatus{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.GetFrontMode(ctx)
+}
+
+func (a *App) PrecheckFrontMode(target string) (apiclient.FrontModePrecheckReport, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.FrontModePrecheckReport{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.PrecheckFrontMode(ctx, target)
+}
+
+func (a *App) SwitchFrontMode(frontMode string) (apiclient.FrontModeSwitchResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.FrontModeSwitchResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.SwitchFrontMode(ctx, frontMode)
+}
+
 func (a *App) GetSpeedtestStatus() (apiclient.SpeedtestStatus, error) {
 	c, err := a.client()
 	if err != nil {

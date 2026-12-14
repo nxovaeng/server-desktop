@@ -688,6 +688,8 @@ export interface SettingsDTO {
   monthly_net_baseline_sent: string
   monthly_net_baseline_recv: string
   monthly_net_baseline_month: string
+  // 全局前置模式：stream（默认）| http；旧后端不返回时按 stream
+  front_mode: FrontMode
 }
 
 export interface UpdateSettingsRequest {
@@ -705,6 +707,10 @@ export interface UpdateSettingsRequest {
   default_expire_days?: number | null
   direct_domain_strategy?: DirectDomainStrategy | null
   cn_ip_fallback?: string | null
+  // 与当前/已应用模式不同时 PUT /settings 会在服务端跑事务切换
+  // （失败 400，error.details.front_mode_switch 带 switch 响应）。
+  // 桌面端走 precheck/switch 预览流程，普通保存不带此字段。
+  front_mode?: FrontMode | null
 }
 
 export interface SubscriptionNginxResponse {
@@ -766,6 +772,79 @@ export interface StreamIncludeApplyResult {
   reloaded: boolean
   warnings: string[]
   message: string
+}
+
+// 全局前置模式：stream = nginx stream SNI 直通、xray 终结 TLS 独占 443；
+// http = nginx http 443 终结 TLS 按 location 分流（xhttp/grpc 走
+// grpc_pass h2c、ws 走 proxy_pass），可与站点共用 443。
+export type FrontMode = 'stream' | 'http'
+
+// 预检单项：status 分级 ok | warning | error，error 阻止切换
+export interface FrontModeCheck {
+  key: string
+  status: 'ok' | 'warning' | 'error' | string
+  message: string
+  details: string[]
+}
+
+// 目标模式下某域名 server 的一个 location；kind: xhttp | grpc | ws |
+// subscription | api | panel | speedtest | manual
+export interface FrontModeLocationPreview {
+  prefix: string
+  kind: string
+  label: string
+}
+
+export interface FrontModeDomainPreview {
+  domain: string
+  cert_domain: string
+  cert_path: string
+  locations: FrontModeLocationPreview[]
+  manual_locations: boolean
+}
+
+export interface FrontModeFileChanges {
+  create: string[]
+  update: string[]
+  delete: string[]
+}
+
+// GET /api/v1/nginx/front-mode/precheck?target=http|stream
+export interface FrontModePrecheckReport {
+  current_mode: FrontMode | string
+  applied_mode: FrontMode | string
+  target_mode: FrontMode | string
+  ok: boolean
+  already_in_mode: boolean
+  checks: FrontModeCheck[]
+  warnings: string[]
+  errors: string[]
+  domains: FrontModeDomainPreview[]
+  files: FrontModeFileChanges
+}
+
+// GET /api/v1/nginx/front-mode：配置/已应用模式 + dirty + 另一模式预检
+export interface FrontModeStatus {
+  front_mode: FrontMode | string
+  applied_front_mode: FrontMode | string
+  dirty: boolean
+  precheck: FrontModePrecheckReport | null
+}
+
+// POST /api/v1/nginx/front-mode/switch：域结果恒 200。applied=false 且
+// rolled_back=true 表示中途失败已回滚文件集/front_mode/xray 配置；
+// applied=false 且未回滚表示预检未过或已在目标模式，未改动。
+export interface FrontModeSwitchResponse {
+  applied: boolean
+  rolled_back: boolean
+  current_mode: FrontMode | string
+  target_mode: FrontMode | string
+  front_mode: FrontMode | string
+  nginx_restarted: boolean
+  xray_restarted: boolean
+  warnings: string[]
+  message: string
+  preview: FrontModePrecheckReport | null
 }
 
 export interface CFTunnelStatus {

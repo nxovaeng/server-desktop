@@ -84,6 +84,8 @@ export function GetDashboard():Promise<apiclient.DashboardResponse>;
 
 export function GetDomain(arg1:string):Promise<apiclient.DomainDTO>;
 
+export function GetFrontMode():Promise<apiclient.FrontModeStatus>;
+
 export function GetGeoData():Promise<apiclient.GeoDataInfo>;
 
 export function GetInbound(arg1:string):Promise<apiclient.InboundDTO>;
@@ -162,6 +164,8 @@ export function PVPNServiceAction(arg1:string):Promise<apiclient.PVPNActionRespo
 
 export function ParseWireGuardOutbound(arg1:string):Promise<apiclient.ParsedWireGuardConfig>;
 
+export function PrecheckFrontMode(arg1:string):Promise<apiclient.FrontModePrecheckReport>;
+
 export function PreviewStreamIncludeFix():Promise<apiclient.StreamIncludePreview>;
 
 export function ResetUserTraffic(arg1:string):Promise<apiclient.UserDTO>;
@@ -185,6 +189,8 @@ export function StartSpeedtest():Promise<apiclient.SpeedtestStatus>;
 export function StopLogsStream():Promise<void>;
 
 export function StopSpeedtest():Promise<apiclient.SpeedtestStatus>;
+
+export function SwitchFrontMode(arg1:string):Promise<apiclient.FrontModeSwitchResponse>;
 
 export function TestLatency():Promise<number>;
 

@@ -693,6 +693,8 @@ type SettingsDTO struct {
 	MonthlyNetBaselineSent  string `json:"monthly_net_baseline_sent"`
 	MonthlyNetBaselineRecv  string `json:"monthly_net_baseline_recv"`
 	MonthlyNetBaselineMonth string `json:"monthly_net_baseline_month"`
+	// FrontMode is the global front-door mode: stream (default) or http.
+	FrontMode string `json:"front_mode"`
 }
 
 type UpdateSettingsRequest struct {
@@ -710,6 +712,12 @@ type UpdateSettingsRequest struct {
 	DefaultExpireDays    *int    `json:"default_expire_days,omitempty"`
 	DirectDomainStrategy *string `json:"direct_domain_strategy,omitempty"`
 	CNIPFallback         *string `json:"cn_ip_fallback,omitempty"`
+	// FrontMode, when different from the current/applied mode, makes
+	// PUT /settings run the transactional front-mode switch server-side
+	// (failure: 400 with error.details.front_mode_switch). The desktop
+	// switches via the precheck/switch endpoints instead and does not
+	// send this on ordinary saves.
+	FrontMode *string `json:"front_mode,omitempty"`
 }
 
 type SubscriptionNginxResponse struct {
@@ -776,6 +784,82 @@ type StreamIncludeApplyResult struct {
 	Reloaded   bool     `json:"reloaded"`
 	Warnings   []string `json:"warnings"`
 	Message    string   `json:"message"`
+}
+
+// FrontModeCheck is one structured precheck item for a front-mode
+// switch. Status is ok | warning | error; error blocks the switch.
+type FrontModeCheck struct {
+	Key     string   `json:"key"`
+	Status  string   `json:"status"`
+	Message string   `json:"message"`
+	Details []string `json:"details"`
+}
+
+// FrontModeLocationPreview is one location a domain server will
+// serve in the target mode. Kind: xhttp | grpc | ws | subscription |
+// api | panel | speedtest | manual.
+type FrontModeLocationPreview struct {
+	Prefix string `json:"prefix"`
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+}
+
+// FrontModeDomainPreview is one domain's target-mode shape.
+type FrontModeDomainPreview struct {
+	Domain          string                     `json:"domain"`
+	CertDomain      string                     `json:"cert_domain"`
+	CertPath        string                     `json:"cert_path"`
+	Locations       []FrontModeLocationPreview `json:"locations"`
+	ManualLocations bool                       `json:"manual_locations"`
+}
+
+// FrontModeFileChanges previews the managed file-set delta.
+type FrontModeFileChanges struct {
+	Create []string `json:"create"`
+	Update []string `json:"update"`
+	Delete []string `json:"delete"`
+}
+
+// FrontModePrecheckReport mirrors GET /api/v1/nginx/front-mode/precheck:
+// the structured migration report rendered before a switch.
+type FrontModePrecheckReport struct {
+	CurrentMode   string                   `json:"current_mode"`
+	AppliedMode   string                   `json:"applied_mode"`
+	TargetMode    string                   `json:"target_mode"`
+	OK            bool                     `json:"ok"`
+	AlreadyInMode bool                     `json:"already_in_mode"`
+	Checks        []FrontModeCheck         `json:"checks"`
+	Warnings      []string                 `json:"warnings"`
+	Errors        []string                 `json:"errors"`
+	Domains       []FrontModeDomainPreview `json:"domains"`
+	Files         FrontModeFileChanges     `json:"files"`
+}
+
+// FrontModeStatus mirrors GET /api/v1/nginx/front-mode: configured and
+// applied mode, dirty flag, plus the precheck for the other mode.
+type FrontModeStatus struct {
+	FrontMode        string                   `json:"front_mode"`
+	AppliedFrontMode string                   `json:"applied_front_mode"`
+	Dirty            bool                     `json:"dirty"`
+	Precheck         *FrontModePrecheckReport `json:"precheck"`
+}
+
+// FrontModeSwitchResponse mirrors POST /api/v1/nginx/front-mode/switch.
+// Domain outcomes are always HTTP 200: Applied=false with
+// RolledBack=true means a step failed and the previous file set,
+// front_mode and xray config were restored; Applied=false without
+// rollback means precheck/already-in-mode stopped it before changes.
+type FrontModeSwitchResponse struct {
+	Applied        bool                     `json:"applied"`
+	RolledBack     bool                     `json:"rolled_back"`
+	CurrentMode    string                   `json:"current_mode"`
+	TargetMode     string                   `json:"target_mode"`
+	FrontMode      string                   `json:"front_mode"`
+	NginxRestarted bool                     `json:"nginx_restarted"`
+	XrayRestarted  bool                     `json:"xray_restarted"`
+	Warnings       []string                 `json:"warnings"`
+	Message        string                   `json:"message"`
+	Preview        *FrontModePrecheckReport `json:"preview"`
 }
 
 type CFTunnelStatus struct {

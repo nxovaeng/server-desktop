@@ -11,6 +11,10 @@ import type {
   DashboardResponse,
   DeleteResponse,
   DomainDTO,
+  FrontMode,
+  FrontModePrecheckReport,
+  FrontModeStatus,
+  FrontModeSwitchResponse,
   GeoDataInfo,
   ImportCertRequest,
   ImportPresetResponse,
@@ -254,6 +258,9 @@ interface WailsAppBinding {
   GetStreamIncludeStatus(): Promise<StreamIncludeStatus>
   PreviewStreamIncludeFix(): Promise<StreamIncludePreview>
   ApplyStreamIncludeFix(): Promise<StreamIncludeApplyResult>
+  GetFrontMode(): Promise<FrontModeStatus>
+  PrecheckFrontMode(target: string): Promise<FrontModePrecheckReport>
+  SwitchFrontMode(frontMode: string): Promise<FrontModeSwitchResponse>
   GetSpeedtestStatus(): Promise<SpeedtestStatus>
   UpdateSpeedtest(req: UpdateSpeedtestRequest): Promise<SpeedtestStatus>
   StartSpeedtest(): Promise<SpeedtestStatus>
@@ -465,6 +472,9 @@ const rawDesktopApi = {
   getStreamIncludeStatus: () => getApp().GetStreamIncludeStatus(),
   previewStreamIncludeFix: () => getApp().PreviewStreamIncludeFix(),
   applyStreamIncludeFix: () => getApp().ApplyStreamIncludeFix(),
+  getFrontMode: () => getApp().GetFrontMode(),
+  precheckFrontMode: (target: FrontMode) => getApp().PrecheckFrontMode(target),
+  switchFrontMode: (frontMode: FrontMode) => getApp().SwitchFrontMode(frontMode),
   getSpeedtestStatus: () => getApp().GetSpeedtestStatus(),
   updateSpeedtest: (req: UpdateSpeedtestRequest) => getApp().UpdateSpeedtest(req),
   startSpeedtest: () => getApp().StartSpeedtest(),

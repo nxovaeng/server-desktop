@@ -1,7 +1,23 @@
 <template>
   <!-- stream 引用状态：nginx.conf 未引用 stream.d 时，443 SNI 分流配置
        生成了也不会被加载。放在反代页签两卡上方，先于开启反代暴露。 -->
-  <n-card title="443 SNI 分流（nginx stream 引用）" size="small">
+  <n-card
+    :title="isHttp ? '443 前置（http 模式）' : '443 SNI 分流（nginx stream 引用）'"
+    size="small"
+  >
+    <!-- http 模式：nginx http 443 终结 TLS 按 location 分流，stream
+         include 不参与 443，不检测也不引导去修 stream 引用。 -->
+    <div v-if="isHttp" class="space-y-3 text-xs">
+      <n-alert type="success" size="small">
+        <div class="font-medium">http 模式：nginx 在 443 终结 TLS，按 location 分流到回环 xray</div>
+        <div class="mt-0.5">
+          xhttp/grpc 走 grpc_pass（上游 h2c）、ws 走 proxy_pass + Upgrade；stream SNI
+          分流不参与 443，无需引用 stream.d，也不用处理 stream include。证书续期后
+          reload nginx 即可。
+        </div>
+      </n-alert>
+    </div>
+    <template v-else>
     <div class="space-y-3 text-xs">
       <n-alert :type="alertType" size="small">
         <div class="font-medium">{{ headline }}</div>
@@ -108,6 +124,7 @@
         </div>
       </template>
     </n-modal>
+    </template>
   </n-card>
 </template>
 
@@ -122,11 +139,15 @@ const props = withDefaults(
     // 所在页签是否激活：切到反代页签时拉一次状态
     active?: boolean
     connected?: boolean
+    // 全局前置模式 front_mode；http 时改显 http 443 状态，未知按 stream
+    frontMode?: string
   }>(),
-  { active: false, connected: false }
+  { active: false, connected: false, frontMode: 'stream' }
 )
 
 const message = useMessage()
+
+const isHttp = computed(() => props.frontMode === 'http')
 
 const status = ref<StreamIncludeStatus | null>(null)
 const loading = ref(false)
@@ -235,9 +256,17 @@ async function applyFix() {
 watch(
   () => [props.active, props.connected] as const,
   ([active, connected]) => {
-    if (active && connected) refresh()
+    // http 模式不拉 stream 状态，避免拿 stream 引用问题误导
+    if (active && connected && !isHttp.value) refresh()
   },
   { immediate: true }
+)
+
+watch(
+  () => props.frontMode,
+  (mode) => {
+    if (mode !== 'http' && props.active && props.connected) refresh()
+  }
 )
 
 defineExpose({ refresh })

@@ -72,6 +72,21 @@ describe('域名与 Nginx 反代页签', () => {
     expect(proxyTab).toContain(':connected="conn.status.connected"')
   })
 
+  it('前置模式卡在反代页签顶部，stream 卡按模式显隐', () => {
+    const cardAt = proxyTab.indexOf('<FrontModeCard')
+    expect(cardAt).toBeGreaterThan(-1)
+    expect(cardAt).toBeLessThan(proxyTab.indexOf('<StreamIncludeCard'))
+    expect(proxyTab).toContain(':front-mode="form.front_mode"')
+    expect(proxyTab).toContain('@switched="refreshSettingsAfterFrontModeSwitch"')
+    expect(src).toContain("front_mode: settings.front_mode || 'stream'")
+  })
+
+  it('普通保存不带 front_mode（不绕过预览触发事务切换）', () => {
+    const start = src.indexOf('async function save()')
+    const saveBody = src.slice(start, src.indexOf('async function refreshSettingsAfterFrontModeSwitch'))
+    expect(saveBody).not.toContain('front_mode:')
+  })
+
   it('开启失败透传后端具体原因', () => {
     expect(src).toContain('开启订阅 Nginx 反代失败（${step}）')
     expect(src).toContain('开启 API 反代失败（${step}）')

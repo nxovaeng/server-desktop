@@ -227,8 +227,21 @@
       <!-- Tab 3: 域名与 Nginx 反代 -->
       <n-tab-pane name="proxy" tab="域名与 Nginx 反代">
         <div class="space-y-4 mt-2">
-          <!-- stream 引用状态：未引用时 443 SNI 分流不加载，先于两卡暴露 -->
-          <StreamIncludeCard :active="activeTab === 'proxy'" :connected="conn.status.connected" />
+          <!-- 全局前置模式：stream/http 切换走预检预览 + 事务 -->
+          <FrontModeCard
+            :active="activeTab === 'proxy'"
+            :connected="conn.status.connected"
+            @mode="(m: string) => (form.front_mode = m as FrontMode)"
+            @switched="refreshSettingsAfterFrontModeSwitch"
+          />
+
+          <!-- stream 引用状态：未引用时 443 SNI 分流不加载，先于两卡暴露；
+               http 模式改显 http 443 状态 -->
+          <StreamIncludeCard
+            :active="activeTab === 'proxy'"
+            :connected="conn.status.connected"
+            :front-mode="form.front_mode"
+          />
 
           <!-- API Nginx 反代 -->
           <n-card title="控制面 API 域名反代 (HTTPS / CDN 直连)" size="small">
@@ -297,7 +310,7 @@
                 </n-tag>
               </div>
               <n-alert type="info" size="small">
-                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。该域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与订阅域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
+                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。生成仅放行 <span class="mono">/api/v1/</span> 的 Nginx HTTPS 反代（自动关闭 SSE 缓冲以支持实时日志，根路径 <span class="mono">/</span> 返回 404）；支持过 Cloudflare CDN（推荐上传 Cloudflare Origin CA 证书或签发 ACME 证书并设 SSL 为 <span class="mono">Full (Strict)</span>），开启后可在桌面端新增节点时选择「HTTPS / 本地直连」直接接入。<template v-if="form.front_mode === 'http'">http 模式下 nginx 终结 TLS 按 location 分流，该域名可与节点域名同域名共存（不同 location），也可与订阅域名共用。</template><template v-else>该域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与订阅域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。</template>
               </n-alert>
               <div v-if="apiNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ apiNginxResult }}
@@ -367,7 +380,7 @@
                 </n-tag>
               </div>
               <n-alert type="info" size="small">
-                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；开启时把上方下拉选中的证书记录传给后端按该记录生成配置，不再按域名重查。订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。
+                前置条件：该域名须先在「域名证书」有精确或通配符匹配的证书记录（Nginx 终结 TLS 需要证书），没证书先去申请/上传/手填路径。仅代理 <span class="mono">{{ form.sub_path || '/d' }}/</span> 到面板回环地址（<span class="mono">/api/v1/*</span> 在公网访问返回 404）；开启时把上方下拉选中的证书记录传给后端按该记录生成配置，不再按域名重查。<template v-if="form.front_mode === 'http'">http 模式下 nginx 终结 TLS 按 location 分流，订阅域名可与节点域名同域名共存（不同 location），也可与 API 域名共用。</template><template v-else>订阅域名由 Nginx 终结 TLS 反代（区别于节点域名由 Xray 终结）；可与 API 域名共用，但不得与节点域名相同——stream 按 SNI 分流，一个域名只能去一个上游。</template>
               </n-alert>
               <div v-if="subNginxResult" class="p-2.5 rounded surface-code border border-subtle text-xs text-secondary">
                 {{ subNginxResult }}
@@ -625,9 +638,10 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
-import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
+import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, FrontMode, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
 import { certMatchText, certRecordOptions, domainAfterPickingCert, isWildcardRecord, matchCertRecord, proxyDomainError, selectedCertRecordId, type CertMatch } from '@/utils/certMatch'
 import { isDomain, isHost } from '@/utils/formValidators'
+import FrontModeCard from '@/components/FrontModeCard.vue'
 import StreamIncludeCard from '@/components/StreamIncludeCard.vue'
 import { useConnectionStore } from '@/stores/connection'
 import { useThemeStore } from '@/stores/theme'
@@ -692,7 +706,9 @@ const form = reactive({
   direct_domain_strategy: 'UseIPv4' as DirectDomainStrategy,
   enable_traffic_stats: true,
   enable_sniffing: true,
-  default_expire_days: 30
+  default_expire_days: 30,
+  // 只读镜像：切换走 FrontModeCard 的预检/事务，普通保存不带 front_mode
+  front_mode: 'stream' as FrontMode
 })
 
 const basicFormRef = ref<FormInst | null>(null)
@@ -839,7 +855,8 @@ async function load() {
       direct_domain_strategy: settings.direct_domain_strategy,
       enable_traffic_stats: settings.enable_traffic_stats,
       enable_sniffing: settings.enable_sniffing,
-      default_expire_days: settings.default_expire_days
+      default_expire_days: settings.default_expire_days,
+      front_mode: settings.front_mode || 'stream'
     })
     defaultLimitGB.value = Math.round((settings.default_traffic_limit || 0) / (1024 * 1024 * 1024))
     baselineInfo.month = settings.monthly_net_baseline_month
@@ -890,6 +907,18 @@ async function save() {
     message.error('保存设置失败: ' + formatError(err))
   } finally {
     saving.value = false
+  }
+}
+
+// front_mode 事务结束后刷新设置镜像（模式/反代启用态），不重置表单编辑
+async function refreshSettingsAfterFrontModeSwitch() {
+  try {
+    const settings = await desktopApi.getSettings()
+    form.front_mode = settings.front_mode || 'stream'
+    form.sub_nginx_enabled = settings.sub_nginx_enabled
+    form.api_nginx_enabled = settings.api_nginx_enabled
+  } catch {
+    // 模式卡已刷新自身状态；设置镜像刷新失败不阻塞，手动刷新可恢复
   }
 }
 
