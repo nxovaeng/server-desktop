@@ -700,6 +700,7 @@ export namespace apiclient {
 	    applied_front_mode: string;
 	    dirty: boolean;
 	    precheck: FrontModePrecheckReport;
+	    xray_service_user: XrayServiceUserStatus;
 
 	    static createFrom(source: any = {}) {
 	        return new FrontModeStatus(source);
@@ -711,6 +712,7 @@ export namespace apiclient {
 	        this.applied_front_mode = source["applied_front_mode"];
 	        this.dirty = source["dirty"];
 	        this.precheck = this.convertValues(source["precheck"], FrontModePrecheckReport);
+	        this.xray_service_user = this.convertValues(source["xray_service_user"], XrayServiceUserStatus);
 	    }
 
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2815,6 +2817,62 @@ export namespace apiclient {
 	        this.restarted = source["restarted"];
 	        this.status = source["status"];
 	        this.active = source["active"];
+	    }
+	}
+	export class XrayRootOverrideResponse {
+	    applied: boolean;
+	    already_root: boolean;
+	    rolled_back: boolean;
+	    override_path: string;
+	    backup_path: string;
+	    xray_restarted: boolean;
+	    active: boolean;
+	    warnings: string[];
+	    message: string;
+
+	    static createFrom(source: any = {}) {
+	        return new XrayRootOverrideResponse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.applied = source["applied"];
+	        this.already_root = source["already_root"];
+	        this.rolled_back = source["rolled_back"];
+	        this.override_path = source["override_path"];
+	        this.backup_path = source["backup_path"];
+	        this.xray_restarted = source["xray_restarted"];
+	        this.active = source["active"];
+	        this.warnings = source["warnings"];
+	        this.message = source["message"];
+	    }
+	}
+	export class XrayServiceUserStatus {
+	    known: boolean;
+	    skipped: boolean;
+	    user: string;
+	    group: string;
+	    dynamic_user: boolean;
+	    is_root: boolean;
+	    fixable: boolean;
+	    unreadable_keys: string[];
+	    message: string;
+
+	    static createFrom(source: any = {}) {
+	        return new XrayServiceUserStatus(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.known = source["known"];
+	        this.skipped = source["skipped"];
+	        this.user = source["user"];
+	        this.group = source["group"];
+	        this.dynamic_user = source["dynamic_user"];
+	        this.is_root = source["is_root"];
+	        this.fixable = source["fixable"];
+	        this.unreadable_keys = source["unreadable_keys"];
+	        this.message = source["message"];
 	    }
 	}
 	export class XrayStatusResponse {

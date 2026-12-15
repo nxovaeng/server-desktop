@@ -823,12 +823,40 @@ export interface FrontModePrecheckReport {
   files: FrontModeFileChanges
 }
 
+// xray unit 服务用户探测：非 root 读不了 0600 root 证书私钥，
+// stream 模式启动 permission denied；fixable 时可一键改 root
+export interface XrayServiceUserStatus {
+  known: boolean
+  skipped: boolean
+  user: string
+  group: string
+  dynamic_user: boolean
+  is_root: boolean
+  fixable: boolean
+  unreadable_keys: string[]
+  message: string
+}
+
+// POST /api/v1/xray/root-override：一键写 systemd override 改 root
+export interface XrayRootOverrideResponse {
+  applied: boolean
+  already_root: boolean
+  rolled_back: boolean
+  override_path: string
+  backup_path: string
+  xray_restarted: boolean
+  active: boolean
+  warnings: string[]
+  message: string
+}
+
 // GET /api/v1/nginx/front-mode：配置/已应用模式 + dirty + 另一模式预检
 export interface FrontModeStatus {
   front_mode: FrontMode | string
   applied_front_mode: FrontMode | string
   dirty: boolean
   precheck: FrontModePrecheckReport | null
+  xray_service_user?: XrayServiceUserStatus | null
 }
 
 // POST /api/v1/nginx/front-mode/switch：域结果恒 200。applied=false 且

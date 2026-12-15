@@ -1049,6 +1049,16 @@ func (a *App) SwitchFrontMode(frontMode string) (apiclient.FrontModeSwitchRespon
 	return c.SwitchFrontMode(ctx, frontMode)
 }
 
+func (a *App) ApplyXrayRootOverride() (apiclient.XrayRootOverrideResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.XrayRootOverrideResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.ApplyXrayRootOverride(ctx)
+}
+
 func (a *App) GetSpeedtestStatus() (apiclient.SpeedtestStatus, error) {
 	c, err := a.client()
 	if err != nil {

@@ -30,6 +30,28 @@
         可点「重新应用 {{ status.front_mode }}」跑事务对齐，或切换回 {{ status.applied_front_mode }}。
       </n-alert>
 
+      <n-alert v-if="xrayUserFixable" :type="xrayUserAlertType" size="small">
+        <div class="space-y-1.5">
+          <div>{{ status?.xray_service_user?.message }}</div>
+          <ul v-if="status?.xray_service_user?.unreadable_keys?.length" class="list-disc pl-4 mono break-all">
+            <li v-for="(k, i) in status.xray_service_user.unreadable_keys" :key="i">{{ k }}</li>
+          </ul>
+          <n-button
+            size="small"
+            type="warning"
+            secondary
+            :disabled="!connected"
+            :loading="fixingRoot"
+            @click="showRootFix = true"
+          >
+            一键改 xray 为 root 运行
+          </n-button>
+        </div>
+      </n-alert>
+      <div v-if="rootFixResult" class="p-2.5 rounded surface-code border border-subtle text-secondary">
+        {{ rootFixResult }}
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div
           v-for="m in MODES"
@@ -170,6 +192,42 @@
         </div>
       </template>
     </n-modal>
+
+    <n-modal
+      v-model:show="showRootFix"
+      preset="card"
+      title="一键改 xray 为 root 运行"
+      class="w-[min(560px,92vw)]"
+    >
+      <div class="space-y-2 text-xs leading-relaxed">
+        <p>
+          xray 当前服务用户为 <span class="mono">{{ status?.xray_service_user?.user }}</span>，
+          stream 模式下 xray 自终结 TLS、需读证书私钥（通常 0600 root），非 root 启动会
+          <span class="mono">permission denied</span>。面板按 xray 以 root 运行设计。
+        </p>
+        <p>确认后后端将：</p>
+        <ul class="list-disc pl-4 space-y-0.5">
+          <li>写 <span class="mono break-all">/etc/systemd/system/xray.service.d/override.conf</span>（<span class="mono">User=root</span> / <span class="mono">Group=root</span>，已有 override 合并保留其他段并备份）；</li>
+          <li><span class="mono">systemctl daemon-reload</span> 后重启 xray 并验证 active；</li>
+          <li>任一步失败回滚 override 并再次重启 xray。</li>
+        </ul>
+        <p class="text-secondary">重启期间节点短暂中断。不会改动证书文件权限。</p>
+      </div>
+      <template #footer>
+        <div class="flex flex-wrap justify-end gap-2">
+          <n-button size="small" @click="showRootFix = false">取消</n-button>
+          <n-button
+            size="small"
+            type="primary"
+            :disabled="!connected"
+            :loading="fixingRoot"
+            @click="confirmRootFix"
+          >
+            确认改 root 并重启 xray
+          </n-button>
+        </div>
+      </template>
+    </n-modal>
   </n-card>
 </template>
 
@@ -219,6 +277,17 @@ const preview = ref<FrontModePrecheckReport | null>(null)
 const previewLoading = ref('')
 const switching = ref(false)
 const switchResult = ref('')
+const showRootFix = ref(false)
+const fixingRoot = ref(false)
+const rootFixResult = ref('')
+
+const xrayUserFixable = computed(() => !!status.value?.xray_service_user?.fixable)
+const xrayUserAlertType = computed(() =>
+  status.value?.front_mode === 'stream' &&
+  (status.value?.xray_service_user?.unreadable_keys?.length ?? 0) > 0
+    ? 'error'
+    : 'warning'
+)
 
 // 已配置且已应用该模式：无需切换
 function isSettled(mode: FrontMode): boolean {
@@ -333,6 +402,29 @@ async function confirmSwitch() {
     message.error('切换前置模式失败: ' + formatError(err))
   } finally {
     switching.value = false
+  }
+}
+
+async function confirmRootFix() {
+  fixingRoot.value = true
+  try {
+    const res = await desktopApi.applyXrayRootOverride()
+    res.warnings?.forEach((w) => message.warning(w))
+    rootFixResult.value = res.message
+    if (res.applied || res.already_root) {
+      message.success(res.message)
+    } else if (res.rolled_back) {
+      message.error(res.message)
+    } else {
+      message.warning(res.message)
+    }
+    showRootFix.value = false
+    await refresh()
+    emit('switched')
+  } catch (err) {
+    message.error('一键改 xray 为 root 失败: ' + formatError(err))
+  } finally {
+    fixingRoot.value = false
   }
 }
 

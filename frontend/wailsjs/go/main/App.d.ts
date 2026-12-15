@@ -14,6 +14,8 @@ export function ApplySubscriptionNginx(arg1:string):Promise<apiclient.Subscripti
 
 export function ApplyXrayConfig(arg1:boolean,arg2:boolean):Promise<apiclient.XrayApplyResponse>;
 
+export function ApplyXrayRootOverride():Promise<apiclient.XrayRootOverrideResponse>;
+
 export function CFTunnelServiceAction(arg1:string):Promise<apiclient.CFTunnelActionResponse>;
 
 export function ClearLogs(arg1:string):Promise<apiclient.ClearLogsResponse>;

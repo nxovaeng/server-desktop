@@ -637,6 +637,9 @@ func (c *Client) PrecheckFrontMode(ctx context.Context, target string) (FrontMod
 func (c *Client) SwitchFrontMode(ctx context.Context, frontMode string) (FrontModeSwitchResponse, error) {
 	return doEnvelope[FrontModeSwitchResponse](ctx, c, http.MethodPost, "/api/v1/nginx/front-mode/switch", map[string]string{"front_mode": frontMode})
 }
+func (c *Client) ApplyXrayRootOverride(ctx context.Context) (XrayRootOverrideResponse, error) {
+	return doEnvelope[XrayRootOverrideResponse](ctx, c, http.MethodPost, "/api/v1/xray/root-override", nil)
+}
 func (c *Client) GetSpeedtestStatus(ctx context.Context) (SpeedtestStatus, error) {
 	return doEnvelope[SpeedtestStatus](ctx, c, http.MethodGet, "/api/v1/speedtest", nil)
 }

@@ -835,6 +835,35 @@ type FrontModePrecheckReport struct {
 	Files         FrontModeFileChanges     `json:"files"`
 }
 
+// XrayServiceUserStatus mirrors the backend xray unit service-user
+// probe: non-root units cannot read 0600 root certificate keys in
+// stream mode (xray terminates TLS); Fixable offers the root
+// override one-click fix.
+type XrayServiceUserStatus struct {
+	Known          bool     `json:"known"`
+	Skipped        bool     `json:"skipped"`
+	User           string   `json:"user"`
+	Group          string   `json:"group"`
+	DynamicUser    bool     `json:"dynamic_user"`
+	IsRoot         bool     `json:"is_root"`
+	Fixable        bool     `json:"fixable"`
+	UnreadableKeys []string `json:"unreadable_keys"`
+	Message        string   `json:"message"`
+}
+
+// XrayRootOverrideResponse mirrors POST /api/v1/xray/root-override.
+type XrayRootOverrideResponse struct {
+	Applied       bool     `json:"applied"`
+	AlreadyRoot   bool     `json:"already_root"`
+	RolledBack    bool     `json:"rolled_back"`
+	OverridePath  string   `json:"override_path"`
+	BackupPath    string   `json:"backup_path"`
+	XrayRestarted bool     `json:"xray_restarted"`
+	Active        bool     `json:"active"`
+	Warnings      []string `json:"warnings"`
+	Message       string   `json:"message"`
+}
+
 // FrontModeStatus mirrors GET /api/v1/nginx/front-mode: configured and
 // applied mode, dirty flag, plus the precheck for the other mode.
 type FrontModeStatus struct {
@@ -842,6 +871,7 @@ type FrontModeStatus struct {
 	AppliedFrontMode string                   `json:"applied_front_mode"`
 	Dirty            bool                     `json:"dirty"`
 	Precheck         *FrontModePrecheckReport `json:"precheck"`
+	XrayServiceUser  *XrayServiceUserStatus   `json:"xray_service_user"`
 }
 
 // FrontModeSwitchResponse mirrors POST /api/v1/nginx/front-mode/switch.

@@ -18,6 +18,10 @@ export function ApplyXrayConfig(arg1, arg2) {
   return window['go']['main']['App']['ApplyXrayConfig'](arg1, arg2);
 }
 
+export function ApplyXrayRootOverride() {
+  return window['go']['main']['App']['ApplyXrayRootOverride']();
+}
+
 export function CFTunnelServiceAction(arg1) {
   return window['go']['main']['App']['CFTunnelServiceAction'](arg1);
 }

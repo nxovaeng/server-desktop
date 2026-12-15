@@ -396,7 +396,7 @@ func TestFrontModeEndpoints(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/nginx/front-mode":
-			_, _ = w.Write([]byte(`{"success":true,"data":{"front_mode":"http","applied_front_mode":"stream","dirty":true,"precheck":{"current_mode":"http","applied_mode":"stream","target_mode":"stream","ok":true,"already_in_mode":false,"checks":[],"warnings":[],"errors":[],"domains":[],"files":{"create":[],"update":[],"delete":[]}}}}`))
+			_, _ = w.Write([]byte(`{"success":true,"data":{"front_mode":"http","applied_front_mode":"stream","dirty":true,"xray_service_user":{"known":true,"skipped":false,"user":"nobody","group":"nogroup","dynamic_user":false,"is_root":false,"fixable":true,"unreadable_keys":["/etc/cert/x.key"],"message":"non-root"},"precheck":{"current_mode":"http","applied_mode":"stream","target_mode":"stream","ok":true,"already_in_mode":false,"checks":[],"warnings":[],"errors":[],"domains":[],"files":{"create":[],"update":[],"delete":[]}}}}`))
 		case "/api/v1/nginx/front-mode/precheck":
 			_, _ = w.Write([]byte(`{"success":true,"data":{"current_mode":"stream","applied_mode":"stream","target_mode":"http","ok":false,"already_in_mode":false,"checks":[{"key":"cert","status":"error","message":"no cert","details":["d1"]}],"warnings":["w1"],"errors":["no cert"],"domains":[{"domain":"node.example.com","cert_domain":"*.example.com","cert_path":"/etc/ssl/fullchain.pem","locations":[{"prefix":"/x/","kind":"xhttp","label":"in"}],"manual_locations":true}],"files":{"create":["a.conf"],"update":[],"delete":["stream.conf"]}}}`))
 		case "/api/v1/nginx/front-mode/switch":
@@ -404,6 +404,8 @@ func TestFrontModeEndpoints(t *testing.T) {
 			n, _ := r.Body.Read(buf)
 			switchBody = string(buf[:n])
 			_, _ = w.Write([]byte(`{"success":true,"data":{"applied":false,"rolled_back":true,"current_mode":"stream","target_mode":"http","front_mode":"stream","nginx_restarted":true,"xray_restarted":false,"warnings":["w1"],"message":"rolled back","preview":null}}`))
+		case "/api/v1/xray/root-override":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"applied":true,"already_root":false,"rolled_back":false,"override_path":"/etc/systemd/system/xray.service.d/override.conf","backup_path":"","xray_restarted":true,"active":true,"warnings":[],"message":"ok"}}`))
 		case "/api/v1/settings":
 			_, _ = w.Write([]byte(`{"success":true,"data":{"panel_title":"X","front_mode":"http"}}`))
 		default:
@@ -417,7 +419,8 @@ func TestFrontModeEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetFrontMode: %v", err)
 	}
-	if st.FrontMode != "http" || st.AppliedFrontMode != "stream" || !st.Dirty || st.Precheck == nil || st.Precheck.TargetMode != "stream" {
+	if st.FrontMode != "http" || st.AppliedFrontMode != "stream" || !st.Dirty || st.Precheck == nil || st.Precheck.TargetMode != "stream" ||
+		st.XrayServiceUser == nil || !st.XrayServiceUser.Fixable || st.XrayServiceUser.User != "nobody" {
 		t.Fatalf("status = %+v, want http/stream dirty with precheck", st)
 	}
 	pv, err := c.PrecheckFrontMode(context.Background(), "http")
@@ -439,6 +442,13 @@ func TestFrontModeEndpoints(t *testing.T) {
 	if switchBody != `{"front_mode":"http"}` {
 		t.Fatalf("switch body = %s, want {\"front_mode\":\"http\"}", switchBody)
 	}
+	fix, err := c.ApplyXrayRootOverride(context.Background())
+	if err != nil {
+		t.Fatalf("ApplyXrayRootOverride: %v", err)
+	}
+	if !fix.Applied || !fix.Active || !fix.XrayRestarted {
+		t.Fatalf("root override = %+v, want applied+active+restarted", fix)
+	}
 	settings, err := c.GetSettings(context.Background())
 	if err != nil {
 		t.Fatalf("GetSettings: %v", err)
@@ -450,6 +460,7 @@ func TestFrontModeEndpoints(t *testing.T) {
 		"GET /api/v1/nginx/front-mode",
 		"GET /api/v1/nginx/front-mode/precheck?target=http",
 		"POST /api/v1/nginx/front-mode/switch",
+		"POST /api/v1/xray/root-override",
 		"GET /api/v1/settings",
 	}
 	if len(got) != len(want) {

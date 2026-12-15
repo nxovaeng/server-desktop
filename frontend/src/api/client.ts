@@ -15,6 +15,7 @@ import type {
   FrontModePrecheckReport,
   FrontModeStatus,
   FrontModeSwitchResponse,
+  XrayRootOverrideResponse,
   GeoDataInfo,
   ImportCertRequest,
   ImportPresetResponse,
@@ -261,6 +262,7 @@ interface WailsAppBinding {
   GetFrontMode(): Promise<FrontModeStatus>
   PrecheckFrontMode(target: string): Promise<FrontModePrecheckReport>
   SwitchFrontMode(frontMode: string): Promise<FrontModeSwitchResponse>
+  ApplyXrayRootOverride(): Promise<XrayRootOverrideResponse>
   GetSpeedtestStatus(): Promise<SpeedtestStatus>
   UpdateSpeedtest(req: UpdateSpeedtestRequest): Promise<SpeedtestStatus>
   StartSpeedtest(): Promise<SpeedtestStatus>
@@ -475,6 +477,7 @@ const rawDesktopApi = {
   getFrontMode: () => getApp().GetFrontMode(),
   precheckFrontMode: (target: FrontMode) => getApp().PrecheckFrontMode(target),
   switchFrontMode: (frontMode: FrontMode) => getApp().SwitchFrontMode(frontMode),
+  applyXrayRootOverride: () => getApp().ApplyXrayRootOverride(),
   getSpeedtestStatus: () => getApp().GetSpeedtestStatus(),
   updateSpeedtest: (req: UpdateSpeedtestRequest) => getApp().UpdateSpeedtest(req),
   startSpeedtest: () => getApp().StartSpeedtest(),

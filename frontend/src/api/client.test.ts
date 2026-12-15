@@ -198,14 +198,17 @@ describe('front-mode 绑定转发', () => {
     setUnauthorizedHandler(null)
   })
 
-  it('getFrontMode / precheckFrontMode / switchFrontMode 转发到同名绑定并透传参数', async () => {
+  it('getFrontMode / precheckFrontMode / switchFrontMode / applyXrayRootOverride 转发到同名绑定并透传参数', async () => {
     const get = vi.fn(() => Promise.resolve({ front_mode: 'stream', applied_front_mode: 'stream', dirty: false }))
     const precheck = vi.fn(() => Promise.resolve({ target_mode: 'http', ok: true }))
     const sw = vi.fn(() => Promise.resolve({ applied: true, front_mode: 'http' }))
-    installBridge({ GetFrontMode: get, PrecheckFrontMode: precheck, SwitchFrontMode: sw })
+    const rootFix = vi.fn(() => Promise.resolve({ applied: true, active: true }))
+    installBridge({ GetFrontMode: get, PrecheckFrontMode: precheck, SwitchFrontMode: sw, ApplyXrayRootOverride: rootFix })
     await expect(desktopApi.getFrontMode()).resolves.toMatchObject({ front_mode: 'stream' })
     await expect(desktopApi.precheckFrontMode('http')).resolves.toMatchObject({ target_mode: 'http' })
     await expect(desktopApi.switchFrontMode('http')).resolves.toMatchObject({ applied: true })
+    await expect(desktopApi.applyXrayRootOverride()).resolves.toMatchObject({ applied: true, active: true })
+    expect(rootFix).toHaveBeenCalledTimes(1)
     expect(precheck).toHaveBeenCalledWith('http')
     expect(sw).toHaveBeenCalledWith('http')
   })

@@ -20,7 +20,8 @@ vi.mock('@/utils/feedback', () => ({ useFeedback: () => messageStub }))
 const apiStubs = vi.hoisted(() => ({
   getFrontMode: vi.fn(),
   precheckFrontMode: vi.fn(),
-  switchFrontMode: vi.fn()
+  switchFrontMode: vi.fn(),
+  applyXrayRootOverride: vi.fn()
 }))
 
 vi.mock('@/api/client', () => ({
@@ -284,6 +285,77 @@ describe('FrontModeCard', () => {
     expect(messageStub.warning).toHaveBeenCalledTimes(1)
     expect(String(messageStub.warning.mock.calls[0][0])).toContain('预检未通过，未做任何改动：证书缺失')
     expect(messageStub.success).not.toHaveBeenCalled()
+  })
+
+  it('xray 非 root 且私钥不可读：stream 红色警告 + 一键改 root，确认后调用并刷新', async () => {
+    const fixable = {
+      known: true,
+      skipped: false,
+      user: 'nobody',
+      group: 'nogroup',
+      dynamic_user: false,
+      is_root: false,
+      fixable: true,
+      unreadable_keys: ['/etc/cert/node.key（入站 xhttp-in）'],
+      message: 'xray 服务用户为 nobody，读不了证书私钥，stream 模式启动会 permission denied'
+    }
+    apiStubs.getFrontMode
+      .mockResolvedValueOnce(statusOf({ xray_service_user: fixable }))
+      .mockResolvedValueOnce(
+        statusOf({
+          xray_service_user: { ...fixable, user: 'root', is_root: true, fixable: false, unreadable_keys: [], message: 'xray 以 root 运行' }
+        })
+      )
+    apiStubs.applyXrayRootOverride.mockResolvedValue({
+      applied: true,
+      already_root: false,
+      rolled_back: false,
+      override_path: '/etc/systemd/system/xray.service.d/override.conf',
+      backup_path: '',
+      xray_restarted: true,
+      active: true,
+      warnings: [],
+      message: '已写入 override 并重启 xray 成功'
+    })
+    const wrapper = await mountCard()
+    expect(wrapper.text()).toContain('nobody')
+    expect(wrapper.text()).toContain('/etc/cert/node.key')
+    await clickButtonByText(wrapper, '一键改 xray 为 root 运行')
+    await flushPromises()
+    await nextTick()
+    // 确认弹窗说明改 unit 动作，未确认前不调用
+    expect(wrapper.text()).toContain('/etc/systemd/system/xray.service.d/override.conf')
+    expect(wrapper.text()).toContain('daemon-reload')
+    expect(apiStubs.applyXrayRootOverride).not.toHaveBeenCalled()
+    await clickButtonByText(wrapper, '确认改 root 并重启 xray')
+    await flushPromises()
+    await nextTick()
+    expect(apiStubs.applyXrayRootOverride).toHaveBeenCalledTimes(1)
+    expect(messageStub.success).toHaveBeenCalledWith('已写入 override 并重启 xray 成功')
+    expect(wrapper.text()).toContain('已写入 override 并重启 xray 成功')
+    expect(apiStubs.getFrontMode).toHaveBeenCalledTimes(2)
+    // 刷新后已 root，修复按钮消失
+    expect(wrapper.findAll('button').some((b) => b.text().includes('一键改 xray 为 root'))).toBe(false)
+  })
+
+  it('xray 已 root：不显示修复按钮', async () => {
+    apiStubs.getFrontMode.mockResolvedValue(
+      statusOf({
+        xray_service_user: {
+          known: true,
+          skipped: false,
+          user: 'root',
+          group: '',
+          dynamic_user: false,
+          is_root: true,
+          fixable: false,
+          unreadable_keys: [],
+          message: 'xray 以 root 运行，可读取证书私钥'
+        }
+      })
+    )
+    const wrapper = await mountCard()
+    expect(wrapper.findAll('button').some((b) => b.text().includes('一键改 xray 为 root'))).toBe(false)
   })
 
   it('页签未激活不拉状态，激活后才拉', async () => {
