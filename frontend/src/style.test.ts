@@ -15,6 +15,19 @@ describe('弹窗窄窗口防溢出', () => {
     expect(css).toContain('min-width: 0')
   })
 
+  it('popconfirm/popover/dialog/notification 形态全局封顶（强制应用确认键不跑出窗口）', () => {
+    // 强制应用并更新是 n-popconfirm（popover 形态），不在 n-modal 覆盖内
+    expect(css).toContain('.n-popconfirm')
+    expect(css).toContain('max-width: min(420px, calc(100vw - 24px))')
+    expect(css).toContain('.n-popconfirm__body')
+    expect(css).toContain('.n-popconfirm__action')
+    expect(css).toContain('.n-popover')
+    expect(css).toContain('.n-dialog')
+    expect(css).toContain('.n-dialog__action')
+    expect(css).toContain('.n-notification')
+    expect(css).toContain('overflow-x: hidden')
+  })
+
   it('迁移预览弹窗宽度 min(720px,92vw)，footer 可换行', () => {
     expect(frontMode).toContain('w-[min(720px,92vw)]')
     expect(frontMode).not.toContain('w-[760px]')

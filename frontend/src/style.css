@@ -37,6 +37,12 @@
   --app-accent-strong: #0369a1;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC',
@@ -93,4 +99,49 @@ body {
 .n-modal-container .n-modal .n-card__footer > div {
   flex-wrap: wrap;
   min-width: 0;
+}
+
+/* useDialog 的 n-dialog（preset dialog）与 n-card 形态同样封顶 */
+.n-modal-container .n-dialog,
+.n-modal-container .n-card,
+.n-dialog {
+  max-width: calc(100vw - 24px);
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.n-dialog__action {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* n-popconfirm 是 popover 形态，不在 n-modal 覆盖内：其 body 默认
+   flex-wrap: nowrap，长确认文案（强制应用并更新）会单行把面板撑到
+   文本全宽，确认键跑出窗口、页面出横向滚动条。封顶面板宽度、
+   文案任意断行、action 按钮换行始终可见。 */
+.n-popover {
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+}
+.n-popconfirm {
+  max-width: min(420px, calc(100vw - 24px));
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.n-popconfirm__body {
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.n-popconfirm__action {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* 错误通知/消息卡长串同样封顶，不撑出横向滚动 */
+.n-notification,
+.n-message {
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
