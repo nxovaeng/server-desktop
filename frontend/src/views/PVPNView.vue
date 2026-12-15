@@ -430,7 +430,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useMessage, type FormInst, type FormRules } from 'naive-ui'
+import { type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type { PVPNCountryDTO, PVPNServerDTO, PVPNStatusResponse } from '@/api/types'
 import { isHttpUrl, isPort } from '@/utils/formValidators'
@@ -440,7 +441,7 @@ import CaptchaModal from '@/components/pvpn/CaptchaModal.vue'
 import SessionImportModal from '@/components/pvpn/SessionImportModal.vue'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const loading = ref(false)
 const loadingCountries = ref(false)

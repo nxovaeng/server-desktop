@@ -141,7 +141,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useMessage, type MenuOption } from 'naive-ui'
+import { type MenuOption } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import {
   Activity,
   ArrowDownUp,
@@ -166,7 +167,7 @@ import { formatError } from '@/api/client'
 
 const router = useRouter()
 const route = useRoute()
-const message = useMessage()
+const message = useFeedback()
 const conn = useConnectionStore()
 const theme = useThemeStore()
 

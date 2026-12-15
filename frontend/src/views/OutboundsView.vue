@@ -171,14 +171,15 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatError } from '@/api/client'
 import type { OutboundDTO, OutboundType } from '@/api/types'
 import { isCIDR, isDomain, isHost, isPort, isUUID, isWGKey } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const outbounds = ref<OutboundDTO[]>([])
 const loading = ref(false)

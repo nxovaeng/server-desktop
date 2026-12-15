@@ -175,7 +175,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useMessage } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatError } from '@/api/client'
 import type { FrontMode, FrontModePrecheckReport, FrontModeStatus } from '@/api/types'
 
@@ -208,7 +208,7 @@ const MODES: Array<{ key: FrontMode; title: string; desc: string }> = [
   }
 ]
 
-const message = useMessage()
+const message = useFeedback()
 
 const status = ref<FrontModeStatus | null>(null)
 const loading = ref(false)

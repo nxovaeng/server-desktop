@@ -287,7 +287,8 @@
 
 <script setup lang="ts">
 import { onUnmounted, reactive, ref } from 'vue'
-import { useMessage, type FormInst, type FormRules } from 'naive-ui'
+import { type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import {
   desktopApi,
   formatError,
@@ -307,7 +308,7 @@ const sshAuthOptions = [
 ]
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const showModal = ref(false)
 const saving = ref(false)

@@ -636,7 +636,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useMessage, type FormInst, type FormRules } from 'naive-ui'
+import { type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
 import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, FrontMode, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
 import { certMatchText, certRecordOptions, domainAfterPickingCert, isWildcardRecord, matchCertRecord, proxyDomainError, selectedCertRecordId, type CertMatch } from '@/utils/certMatch'
@@ -648,7 +649,7 @@ import { useThemeStore } from '@/stores/theme'
 
 const conn = useConnectionStore()
 const theme = useThemeStore()
-const message = useMessage()
+const message = useFeedback()
 
 const activeTab = ref('basic')
 

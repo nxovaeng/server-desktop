@@ -238,14 +238,15 @@
 
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatError } from '@/api/client'
 import type { GeoDataInfo, InboundDTO, OutboundDTO, RoutingRuleDTO, RuleType } from '@/api/types'
 import { firstInvalidCSVItem, isCIDR, isDomain, isIP, isPort } from '@/utils/formValidators'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const rules = ref<RoutingRuleDTO[]>([])
 const inbounds = ref<InboundDTO[]>([])

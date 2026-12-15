@@ -130,7 +130,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useMessage } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatError } from '@/api/client'
 import type { StreamIncludePreview, StreamIncludeStatus } from '@/api/types'
 
@@ -145,7 +145,7 @@ const props = withDefaults(
   { active: false, connected: false, frontMode: 'stream' }
 )
 
-const message = useMessage()
+const message = useFeedback()
 
 const isHttp = computed(() => props.frontMode === 'http')
 

@@ -63,7 +63,7 @@
 </template>
 
 <script setup lang="ts">
-import { useMessage } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 
 const props = defineProps<{
@@ -78,7 +78,7 @@ defineEmits<{
   (e: 'open-import'): void
 }>()
 
-const message = useMessage()
+const message = useFeedback()
 
 async function openCaptchaUrl() {
   if (!props.captchaWebUrl) return

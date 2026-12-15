@@ -20,8 +20,10 @@ const dialogStub = vi.hoisted(() => ({ warning: vi.fn() }))
 
 vi.mock('naive-ui', async (importOriginal) => {
   const actual = await importOriginal<typeof import('naive-ui')>()
-  return { ...actual, useMessage: () => messageStub, useDialog: () => dialogStub }
+  return { ...actual, useDialog: () => dialogStub }
 })
+
+vi.mock('@/utils/feedback', () => ({ useFeedback: () => messageStub }))
 
 const apiStubs = vi.hoisted(() => ({
   getLogs: vi.fn(() => Promise.resolve({ service: 'xray', lines: 300, content: 'log line' })),

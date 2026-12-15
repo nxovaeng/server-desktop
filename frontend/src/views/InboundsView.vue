@@ -198,7 +198,8 @@
 
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type {
   DomainDTO,
@@ -225,7 +226,7 @@ import CdnChecklist from '@/components/CdnChecklist.vue'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const inbounds = ref<InboundDTO[]>([])
 const domains = ref<DomainDTO[]>([])

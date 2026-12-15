@@ -155,7 +155,8 @@
 
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NTag, useDialog, useMessage, type DataTableColumns } from 'naive-ui'
+import { NTag, useDialog, type DataTableColumns } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type { AuditLogDTO, LogsResponse } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
@@ -176,7 +177,7 @@ type LogService = 'xray' | 'panel' | 'wireguard' | 'nginx'
 type LevelFilter = 'ALL' | 'ERROR' | 'WARN' | 'INFO'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 const dialog = useDialog()
 
 const tab = ref<'logs' | 'audit'>('logs')

@@ -256,13 +256,14 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref, watch } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatError } from '@/api/client'
 import type { DomainDTO, DomainType } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const domains = ref<DomainDTO[]>([])
 const loading = ref(false)

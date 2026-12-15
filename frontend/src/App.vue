@@ -1,9 +1,12 @@
 <template>
   <n-config-provider :theme="naiveTheme" :theme-overrides="themeOverrides">
     <n-message-provider>
-      <n-dialog-provider>
-        <MainLayout />
-      </n-dialog-provider>
+      <!-- error/warning 走 notification 常驻（utils/feedback），max 限制同时条数防堆积 -->
+      <n-notification-provider :max="5">
+        <n-dialog-provider>
+          <MainLayout />
+        </n-dialog-provider>
+      </n-notification-provider>
     </n-message-provider>
   </n-config-provider>
 </template>

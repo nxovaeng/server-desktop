@@ -92,7 +92,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import QRCode from 'qrcode'
 import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
 import type { UserDTO } from '@/api/types'
@@ -101,7 +102,7 @@ import { useConnectionStore } from '@/stores/connection'
 
 const router = useRouter()
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const users = ref<UserDTO[]>([])
 const loading = ref(false)

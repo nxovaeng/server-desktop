@@ -28,10 +28,7 @@ const messageStub = vi.hoisted(() => ({
   info: vi.fn()
 }))
 
-vi.mock('naive-ui', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('naive-ui')>()
-  return { ...actual, useMessage: () => messageStub }
-})
+vi.mock('@/utils/feedback', () => ({ useFeedback: () => messageStub }))
 
 const apiStubs = vi.hoisted(() => ({
   getPVPNStatus: vi.fn((): Promise<PVPNStatusResponse> => Promise.resolve({} as PVPNStatusResponse)),

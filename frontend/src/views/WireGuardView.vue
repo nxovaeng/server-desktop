@@ -293,7 +293,8 @@
 
 <script setup lang="ts">
 import { h, onMounted, reactive, ref, watch } from 'vue'
-import { NButton, NPopconfirm, NSpace, NTag, useMessage, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { copyToClipboard, desktopApi, formatError } from '@/api/client'
 import type {
   WGPeerDTO,
@@ -305,7 +306,7 @@ import { firstInvalidCSVItem, isCIDR, isHostPort, isPort, isWGKey } from '@/util
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 
 const wgStatus = ref<WGServiceStatus | null>(null)
 const serverCfg = ref<WGServerConfigDTO | null>(null)

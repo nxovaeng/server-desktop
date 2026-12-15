@@ -109,13 +109,13 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { useMessage } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatBytes, formatError, formatUptime } from '@/api/client'
 import type { DashboardResponse } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
-const message = useMessage()
+const message = useFeedback()
 const loading = ref(false)
 const data = ref<DashboardResponse | null>(null)
 

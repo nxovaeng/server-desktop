@@ -53,7 +53,8 @@
 
 <script setup lang="ts">
 import { nextTick, reactive, ref, watch } from 'vue'
-import { NButton, useMessage, type FormInst, type FormRules } from 'naive-ui'
+import { NButton, type FormInst, type FormRules } from 'naive-ui'
+import { useFeedback } from '@/utils/feedback'
 import { isHttpUrl } from '@/utils/formValidators'
 
 const props = defineProps<{
@@ -68,7 +69,7 @@ const emit = defineEmits<{
   (e: 'submit', payload: { mode: 'proxy' | 'direct'; proxyUrl: string }): void
 }>()
 
-const message = useMessage()
+const message = useFeedback()
 const formRef = ref<FormInst | null>(null)
 
 const form = reactive({
