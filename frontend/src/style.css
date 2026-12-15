@@ -79,3 +79,18 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--app-text-muted) transparent;
 }
+
+/* 弹窗防溢出：各视图 n-modal 多为固定宽度（w-[620px] 等），窄窗口下
+   居中弹窗左右溢出、footer 确认键跑到窗口外。全局封顶视口宽度，
+   长路径/长串允许任意断行，避免 min-content 把弹窗撑过 max-width。 */
+.n-modal-container .n-modal {
+  max-width: calc(100vw - 24px);
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.n-modal-container .n-modal .n-card__footer,
+.n-modal-container .n-modal .n-card__footer > div {
+  flex-wrap: wrap;
+  min-width: 0;
+}

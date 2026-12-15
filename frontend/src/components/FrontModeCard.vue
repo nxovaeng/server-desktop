@@ -65,9 +65,9 @@
       v-model:show="showPreview"
       preset="card"
       :title="`迁移预览：切换到 ${preview?.target_mode || ''} 模式`"
-      class="w-[760px] max-w-[95vw]"
+      class="w-[min(720px,92vw)]"
     >
-      <div v-if="preview" class="space-y-3 text-xs max-h-[70vh] overflow-auto pr-1">
+      <div v-if="preview" class="space-y-3 text-xs max-h-[70vh] overflow-auto pr-1 min-w-0 break-words">
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-secondary">
           <span>当前配置：<span class="mono">{{ preview.current_mode }}</span></span>
           <span>已应用：<span class="mono">{{ preview.applied_mode }}</span></span>
@@ -80,14 +80,14 @@
         <div>
           <div class="font-medium text-strong mb-1">预检项</div>
           <ul class="space-y-1.5">
-            <li v-for="c in preview.checks" :key="c.key" class="flex gap-2">
+            <li v-for="c in preview.checks" :key="c.key" class="flex gap-2 min-w-0">
               <n-tag size="tiny" :type="checkTagType(c.status)" class="shrink-0">
                 {{ checkLabel(c.status) }}
               </n-tag>
               <div>
                 <div>{{ c.message }}</div>
                 <ul v-if="c.details?.length" class="list-disc pl-4 text-secondary space-y-0.5">
-                  <li v-for="(d, i) in c.details" :key="i" class="mono">{{ d }}</li>
+                  <li v-for="(d, i) in c.details" :key="i" class="mono break-all">{{ d }}</li>
                 </ul>
               </div>
             </li>
@@ -120,7 +120,7 @@
                 <span v-if="d.cert_domain" class="text-secondary">
                   证书：<span class="mono">{{ d.cert_domain }}</span>
                 </span>
-                <span v-if="d.cert_path" class="text-secondary mono">{{ d.cert_path }}</span>
+                <span v-if="d.cert_path" class="text-secondary mono break-all">{{ d.cert_path }}</span>
                 <n-tag v-if="d.manual_locations" size="tiny" type="warning">含手动 location</n-tag>
               </div>
               <ul v-if="d.locations?.length" class="list-disc pl-4 text-secondary space-y-0.5">
@@ -156,7 +156,7 @@
       </div>
 
       <template #footer>
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-wrap justify-end gap-2">
           <n-button size="small" @click="showPreview = false">取消</n-button>
           <n-button
             size="small"

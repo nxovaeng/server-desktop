@@ -12,7 +12,7 @@
 
     <n-data-table :columns="columns" :data="inbounds" :loading="loading" size="small" />
 
-    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑入站' : '新增入站'" class="w-[780px] max-w-[95vw]">
+    <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑入站' : '新增入站'" class="w-[min(780px,92vw)]">
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="120" size="small">
         <!-- 预设仅新建时显示：编辑时点选会覆盖现有 protocol/transport，易误触 -->
         <n-form-item v-if="!editingId" label="CDN 预设">

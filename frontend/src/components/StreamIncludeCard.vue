@@ -71,9 +71,9 @@
       v-model:show="showPreview"
       preset="card"
       title="预览修复 nginx.conf（stream 引用）"
-      class="w-[720px] max-w-[95vw]"
+      class="w-[min(720px,92vw)]"
     >
-      <div v-if="preview" class="space-y-3 text-xs">
+      <div v-if="preview" class="space-y-3 text-xs min-w-0 break-words">
         <div v-if="preview.message" class="text-secondary">{{ preview.message }}</div>
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-secondary">
           <span v-if="preview.main_config">
@@ -87,7 +87,7 @@
         <n-alert v-if="preview.conflicts?.length" type="error" size="small">
           <div class="font-medium">存在冲突，已禁用自动修复，请按下列冲突手动处理 nginx.conf：</div>
           <ul class="mt-1 list-disc pl-4 space-y-0.5">
-            <li v-for="(c, i) in preview.conflicts" :key="i" class="mono">{{ c }}</li>
+            <li v-for="(c, i) in preview.conflicts" :key="i" class="mono break-all">{{ c }}</li>
           </ul>
         </n-alert>
 
@@ -110,7 +110,7 @@
       </div>
 
       <template #footer>
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-wrap justify-end gap-2">
           <n-button size="small" @click="showPreview = false">取消</n-button>
           <n-button
             size="small"
