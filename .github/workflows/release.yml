@@ -144,9 +144,9 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$(go env GOPATH)\bin;$env:PATH"
-          wails build -clean -trimpath -platform windows/amd64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ver = "${{ steps.meta.outputs.version }}"
+          wails build -clean -trimpath -platform windows/amd64 -ldflags "-X main.Version=$ver"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $pkg = "server-desktop-$ver-windows-amd64"
           New-Item -ItemType Directory -Force -Path "dist/$pkg" | Out-Null
           Copy-Item "build/bin/*.exe" "dist/$pkg/"

@@ -133,6 +133,16 @@ func (a *App) Disconnect() {
 	a.session.Disconnect()
 }
 
+// GetClientVersion 返回桌面客户端自身版本号（构建时 ldflags 注入
+// main.Version，未注入为 dev）。前端展示时经 formatVersion 归一化，
+// 与服务端 server_version 并列显示，便于核对两端版本是否对齐。
+func (a *App) GetClientVersion() string {
+	if Version == "" {
+		return "dev"
+	}
+	return Version
+}
+
 func (a *App) GetConnectionStatus() session.ConnectionStatus {
 	return a.session.Status()
 }

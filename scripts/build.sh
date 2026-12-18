@@ -11,7 +11,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-VERSION=""
+VERSION="${VERSION:-}"
 PLATFORM=""
 OUT_DIR="dist"
 DO_PACKAGE="false"
@@ -63,8 +63,16 @@ if [[ -d "${GOPATH_BIN}" && ":${PATH}:" != *":${GOPATH_BIN}:"* ]]; then
     export PATH="${GOPATH_BIN}:${PATH}"
 fi
 
+# 版本来源优先级：--version 参数 > 环境变量 VERSION > git describe。
+# CI 非 tag 构建传 ci-<sha>，tag 构建传 tag 名；该值经 ldflags 注入
+# main.Version 成为客户端自报版本，同时用作打包文件名。
 if [[ -z "${VERSION}" ]]; then
     VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo 'v0.1.0')"
+fi
+# 版本串会进 -ldflags "..." 与文件名，只收安全字符集，防引号/空格打碎注入
+if [[ ! "${VERSION}" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
+    echo "错误: 版本号含非法字符: ${VERSION}" >&2
+    exit 1
 fi
 
 OS_NAME="$(uname -s | tr '[:upper:]' '[:lower:]')"
@@ -112,7 +120,7 @@ if ! command -v wails &>/dev/null; then
 fi
 
 echo "==> 执行 wails build (platform=${PLATFORM}, version=${VERSION})"
-wails build -clean -trimpath -platform "${PLATFORM}" "${WAILS_TAG_ARGS[@]}"
+wails build -clean -trimpath -platform "${PLATFORM}" "${WAILS_TAG_ARGS[@]}" -ldflags "-X main.Version=${VERSION}"
 
 if [[ "${DO_PACKAGE}" == "true" ]]; then
     mkdir -p "${OUT_DIR}"

@@ -131,9 +131,9 @@ jobs:
             go test -count=1 ./...
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          wails build -clean -trimpath -platform windows/amd64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ver = "${{ github.event.inputs.version }}"
+          wails build -clean -trimpath -platform windows/amd64 -ldflags "-X main.Version=$ver"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $pkg = "server-desktop-$ver-windows-amd64"
           New-Item -ItemType Directory -Force -Path "dist/$pkg" | Out-Null
           Copy-Item "build/bin/*.exe" "dist/$pkg/"
@@ -188,8 +188,8 @@ jobs:
       - name: Build & Package
         run: |
           export PATH="$(go env GOPATH)/bin:$PATH"
-          wails build -clean -trimpath -platform darwin/universal
           VERSION="${{ github.event.inputs.version }}"
+          wails build -clean -trimpath -platform darwin/universal -ldflags "-X main.Version=${VERSION}"
           PKG="server-desktop-${VERSION}-macos-universal"
           mkdir -p "dist/${PKG}"
           APP_BUNDLE="$(find build/bin -maxdepth 1 -name '*.app' | head -n1)"

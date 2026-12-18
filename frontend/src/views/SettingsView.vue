@@ -531,8 +531,11 @@
                     <div class="text-sm font-medium">SSH 隧道在线更新后端 API</div>
                     <div class="text-xs text-muted">
                       经当前 SSH 隧道执行远端 <span class="mono">install.sh update</span> 在线拉取最新 Release 并重启（仅 SSH 隧道模式可用，非 root 需免密 sudo）。
+                      <span v-if="clientVersion" class="ml-1 text-secondary font-medium">
+                        当前客户端版本：<span class="mono text-accent">{{ formatVersion(clientVersion) }}</span>
+                      </span>
                       <span v-if="conn.status.server_version" class="ml-1 text-secondary font-medium">
-                        当前服务端版本：<span class="mono text-accent">v{{ conn.status.server_version }}</span>
+                        当前服务端版本：<span class="mono text-accent">{{ formatVersion(conn.status.server_version) }}</span>
                       </span>
                     </div>
                   </div>
@@ -638,7 +641,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { type FormInst, type FormRules } from 'naive-ui'
 import { useFeedback } from '@/utils/feedback'
-import { copyToClipboard, desktopApi, formatBytes, formatError } from '@/api/client'
+import { copyToClipboard, desktopApi, fetchClientVersion, formatBytes, formatError } from '@/api/client'
+import { formatVersion } from '@/utils/version'
 import type { CFTunnelStatus, DirectDomainStrategy, DomainDTO, FrontMode, SpeedtestStatus, XrayLogLevel, XrayStatusResponse } from '@/api/types'
 import { certMatchText, certRecordOptions, domainAfterPickingCert, isWildcardRecord, matchCertRecord, proxyDomainError, selectedCertRecordId, type CertMatch } from '@/utils/certMatch'
 import { isDomain, isHost } from '@/utils/formValidators'
@@ -660,6 +664,7 @@ const forceApplying = ref(false)
 const hotReloading = ref(false)
 const restartingXray = ref(false)
 const updatingBackend = ref(false)
+const clientVersion = ref('')
 const backendUpdateLog = ref('')
 const loadingConfig = ref(false)
 const applyingSubNginx = ref(false)
@@ -1001,7 +1006,7 @@ async function updateBackendViaSSH() {
     if (res.error) {
       message.warning(res.error)
     } else {
-      const ver = res.status?.server_version ? `v${res.status.server_version}` : '已刷新'
+      const ver = formatVersion(res.status?.server_version) || '已刷新'
       message.success(`后端 API 在线更新完成 (${ver} · ${res.status?.latency_ms ?? 0} ms)`)
     }
     if (res.status?.connected) {
@@ -1238,5 +1243,11 @@ watch(activeTab, (tab) => {
   if (tab === 'proxy') loadCertDomains()
 })
 
-onMounted(load)
+onMounted(() => {
+  // 客户端版本取不到时降级为空串隐藏，不阻塞设置页加载
+  fetchClientVersion().then((ver) => {
+    clientVersion.value = ver
+  })
+  load()
+})
 </script>

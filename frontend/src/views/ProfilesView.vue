@@ -297,6 +297,7 @@ import {
   type SSHAuthType
 } from '@/api/client'
 import { useConnectionStore } from '@/stores/connection'
+import { formatVersion } from '@/utils/version'
 
 // SSH 认证方式选项（新增节点表单与部署新建目标共用）
 const sshAuthOptions = [
@@ -467,7 +468,7 @@ async function runDeploy() {
     if (!res) return // TOFU 挑战：弹窗内显示指纹确认区
     if (res.success) {
       message.success(
-        `后端部署完成 (${res.status?.server_version ? 'v' + res.status.server_version : '已连接'} · ${res.status?.latency_ms ?? 0} ms)`
+        `后端部署完成 (${formatVersion(res.status?.server_version) || '已连接'} · ${res.status?.latency_ms ?? 0} ms)`
       )
     } else if (res.already_installed) {
       message.warning('目标机已安装后端，无需重复部署；升级请用设置页的 SSH 在线更新')
@@ -489,7 +490,7 @@ async function confirmDeployTOFU() {
     if (!res) return
     if (res.success) {
       message.success(
-        `后端部署完成 (${res.status?.server_version ? 'v' + res.status.server_version : '已连接'} · ${res.status?.latency_ms ?? 0} ms)`
+        `后端部署完成 (${formatVersion(res.status?.server_version) || '已连接'} · ${res.status?.latency_ms ?? 0} ms)`
       )
     } else if (res.already_installed) {
       message.warning('目标机已安装后端，无需重复部署；升级请用设置页的 SSH 在线更新')

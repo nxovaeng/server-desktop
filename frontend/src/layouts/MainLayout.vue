@@ -79,8 +79,10 @@
           <n-tag v-else type="default" size="small" round>
             未连接
           </n-tag>
-          <n-tag v-if="conn.status.server_version" size="small" :bordered="false">
-            v{{ conn.status.server_version }}
+          <n-tag v-if="clientVersion || conn.status.server_version" size="small" :bordered="false">
+            <template v-if="clientVersion">客户端 {{ formatVersion(clientVersion) }}</template>
+            <template v-if="clientVersion && conn.status.server_version"> · </template>
+            <template v-if="conn.status.server_version">服务端 {{ formatVersion(conn.status.server_version) }}</template>
           </n-tag>
         </div>
       </n-layout-header>
@@ -163,7 +165,8 @@ import {
 } from 'lucide-vue-next'
 import { useConnectionStore } from '@/stores/connection'
 import { useThemeStore } from '@/stores/theme'
-import { formatError } from '@/api/client'
+import { fetchClientVersion, formatError } from '@/api/client'
+import { formatVersion } from '@/utils/version'
 
 const router = useRouter()
 const route = useRoute()
@@ -172,6 +175,7 @@ const conn = useConnectionStore()
 const theme = useThemeStore()
 
 const collapsed = ref(false)
+const clientVersion = ref('')
 const selectedProfileId = ref('')
 
 const renderIcon = (icon: unknown) => () => h(icon as never, { class: 'w-4 h-4' })
@@ -265,6 +269,8 @@ async function handlePing() {
 }
 
 onMounted(async () => {
+  // 客户端版本与连接状态无关，取不到时 fetchClientVersion 降级为空串不报错
+  clientVersion.value = await fetchClientVersion()
   try {
     await conn.loadProfiles()
     await conn.syncStatus()

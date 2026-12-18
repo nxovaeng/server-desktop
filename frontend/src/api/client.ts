@@ -173,6 +173,7 @@ interface WailsAppBinding {
   ConnectProfile(id: string, trustTOFU: boolean): Promise<ConnectionStatus>
   Disconnect(): Promise<void>
   GetConnectionStatus(): Promise<ConnectionStatus>
+  GetClientVersion(): Promise<string>
   LastAPIError(): Promise<APIErrorInfo>
   TestLatency(): Promise<number>
   GenerateLocalWGKeys(): Promise<WGKeyPair>
@@ -349,7 +350,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 type AnyApiFn = (...args: any[]) => Promise<any>
 
 // connectProfile 的 401 由调用方（连接流程）自己展示“连接失败”，不再重复触发失效提示。
-const noUnauthorizedHandling = new Set<string>(['connectProfile'])
+const noUnauthorizedHandling = new Set<string>(['connectProfile', 'getClientVersion'])
 
 function wrapApiCall(fn: AnyApiFn, key: string): AnyApiFn {
   if (noUnauthorizedHandling.has(key)) return fn
@@ -392,6 +393,7 @@ const rawDesktopApi = {
   connectProfile: (id: string, trustTOFU: boolean) => getApp().ConnectProfile(id, trustTOFU),
   disconnect: () => getApp().Disconnect(),
   getConnectionStatus: () => getApp().GetConnectionStatus(),
+  getClientVersion: () => getApp().GetClientVersion(),
   testLatency: () => getApp().TestLatency(),
   generateLocalWGKeys: () => getApp().GenerateLocalWGKeys(),
   deriveLocalWGPublicKey: (priv: string) => getApp().DeriveLocalWGPublicKey(priv),
@@ -536,5 +538,16 @@ export const desktopApi: typeof rawDesktopApi = new Proxy(rawDesktopApi, {
     return value
   }
 })
+
+// 取客户端版本号：纯本地绑定，不依赖连接状态。桥不可用（静态预览）
+// 或绑定缺失（旧构建）时降级返回空串，调用方隐藏客户端版本，绝不报错。
+export async function fetchClientVersion(): Promise<string> {
+  try {
+    const ver = await desktopApi.getClientVersion()
+    return typeof ver === 'string' ? ver : ''
+  } catch {
+    return ''
+  }
+}
 
 export type { APITokenDTO }

@@ -12,6 +12,11 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// Version 是桌面客户端版本号，构建时由 ldflags 注入：
+// -X main.Version=<tag 名 | ci-<sha>>（见 scripts/build.sh 与
+// .github/workflows）。未注入的本地开发构建显示 dev。
+var Version = "dev"
+
 func main() {
 	app := NewApp()
 

@@ -84,6 +84,8 @@ export function GetAuditLogs(arg1:number,arg2:number,arg3:string,arg4:string):Pr
 
 export function GetCFTunnelStatus():Promise<apiclient.CFTunnelStatus>;
 
+export function GetClientVersion():Promise<string>;
+
 export function GetConnectionStatus():Promise<session.ConnectionStatus>;
 
 export function GetDashboard():Promise<apiclient.DashboardResponse>;

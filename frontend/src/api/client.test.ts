@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   desktopApi,
+  fetchClientVersion,
   formatBytes,
   formatError,
   formatUptime,
@@ -235,5 +236,35 @@ describe('formatError / formatBytes / formatUptime', () => {
     expect(formatUptime(90)).toBe('1 分钟')
     expect(formatUptime(3600)).toBe('1 小时 0 分钟')
     expect(formatUptime(90000)).toBe('1 天 1 小时')
+  })
+})
+
+describe('fetchClientVersion', () => {
+  afterEach(() => {
+    removeBridge()
+    setUnauthorizedHandler(null)
+  })
+
+  it('转发 GetClientVersion 并原样返回注入值', async () => {
+    const get = vi.fn(() => Promise.resolve('v0.3.9'))
+    installBridge({ GetClientVersion: get })
+    await expect(fetchClientVersion()).resolves.toBe('v0.3.9')
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('绑定抛错时降级为空串不报错、不触发 401 handler', async () => {
+    const handler = vi.fn()
+    setUnauthorizedHandler(handler)
+    installBridge({
+      GetClientVersion: () => Promise.reject(new Error('bridge down')),
+      LastAPIError: () => Promise.resolve({ code: 'UNAUTHORIZED', http_status: 401, message: 'x' })
+    })
+    await expect(fetchClientVersion()).resolves.toBe('')
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('Wails 桥不存在时降级为空串', async () => {
+    removeBridge()
+    await expect(fetchClientVersion()).resolves.toBe('')
   })
 })

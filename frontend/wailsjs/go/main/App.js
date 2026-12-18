@@ -158,6 +158,10 @@ export function GetCFTunnelStatus() {
   return window['go']['main']['App']['GetCFTunnelStatus']();
 }
 
+export function GetClientVersion() {
+  return window['go']['main']['App']['GetClientVersion']();
+}
+
 export function GetConnectionStatus() {
   return window['go']['main']['App']['GetConnectionStatus']();
 }
