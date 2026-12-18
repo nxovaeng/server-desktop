@@ -503,6 +503,8 @@ export interface UploadCertRequest {
 }
 
 export interface IssueCertRequest {
+  account_id?: string
+  reload_cmd?: string
   domain: string
   include_wildcard?: boolean
   type?: 'direct' | 'cdn'
@@ -520,9 +522,92 @@ export interface IssueCertRequest {
 
 export interface IssueCertResponse {
   domain: DomainDTO
+  account_id: string
   provider: string
   ca_server: string
   reused_existing: boolean
+  output: string
+  warnings: string[]
+}
+
+export interface AcmeAccountDTO {
+  id: string
+  name: string
+  slug: string
+  ca_server: string
+  email: string
+  is_default: boolean
+  cert_count: number
+  config_home: string
+  cert_home: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AcmeAccountListResponse {
+  accounts: AcmeAccountDTO[]
+}
+
+export interface CreateAcmeAccountRequest {
+  name: string
+  slug?: string
+  ca_server?: 'letsencrypt' | 'zerossl'
+  email?: string
+}
+
+export type AcmeCertStatus = 'linked' | 'acme_only' | 'panel_only'
+
+export interface AcmeCertDTO {
+  account_id: string
+  domain: string
+  san_domains: string
+  key_length: string
+  is_ecc: boolean
+  ca: string
+  created_at: string
+  next_renew_at: string | null
+  reload_cmd: string
+  real_cert_path: string
+  real_key_path: string
+  real_fullchain_path: string
+  cert_dir: string
+  status: AcmeCertStatus
+  panel_domain_id: string
+  panel_domain: string
+  cert_expiry_date: string | null
+  days_to_expiry: number | null
+}
+
+export interface AcmeCertListResponse {
+  account: AcmeAccountDTO
+  certs: AcmeCertDTO[]
+  warnings: string[]
+}
+
+export interface RemoveAcmeCertRequest {
+  account_id?: string
+  domain: string
+  delete_panel_record: boolean
+  delete_files: boolean
+}
+
+export interface RemoveAcmeCertResponse {
+  domain: string
+  removed: boolean
+  panel_record_deleted: boolean
+  files_deleted: boolean
+  output: string
+}
+
+export interface UpdateAcmeReloadCmdRequest {
+  account_id?: string
+  domain: string
+  reload_cmd: string
+}
+
+export interface UpdateAcmeReloadCmdResponse {
+  domain: string
+  reload_cmd: string
   output: string
 }
 

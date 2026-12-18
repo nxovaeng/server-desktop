@@ -38,6 +38,10 @@ export function ConnectProfile(arg1, arg2) {
   return window['go']['main']['App']['ConnectProfile'](arg1, arg2);
 }
 
+export function CreateAcmeAccount(arg1) {
+  return window['go']['main']['App']['CreateAcmeAccount'](arg1);
+}
+
 export function CreateDomain(arg1) {
   return window['go']['main']['App']['CreateDomain'](arg1);
 }
@@ -64,6 +68,10 @@ export function CreateUser(arg1) {
 
 export function CreateWGPeer(arg1) {
   return window['go']['main']['App']['CreateWGPeer'](arg1);
+}
+
+export function DeleteAcmeAccount(arg1) {
+  return window['go']['main']['App']['DeleteAcmeAccount'](arg1);
 }
 
 export function DeleteDomain(arg1) {
@@ -274,6 +282,14 @@ export function LastAPIError() {
   return window['go']['main']['App']['LastAPIError']();
 }
 
+export function ListAcmeAccounts() {
+  return window['go']['main']['App']['ListAcmeAccounts']();
+}
+
+export function ListAcmeCerts(arg1) {
+  return window['go']['main']['App']['ListAcmeCerts'](arg1);
+}
+
 export function ListDomains() {
   return window['go']['main']['App']['ListDomains']();
 }
@@ -328,6 +344,10 @@ export function PrecheckFrontMode(arg1) {
 
 export function PreviewStreamIncludeFix() {
   return window['go']['main']['App']['PreviewStreamIncludeFix']();
+}
+
+export function RemoveAcmeCert(arg1) {
+  return window['go']['main']['App']['RemoveAcmeCert'](arg1);
 }
 
 export function ResetUserTraffic(arg1) {
@@ -404,6 +424,10 @@ export function ToggleUser(arg1) {
 
 export function ToggleWGPeer(arg1) {
   return window['go']['main']['App']['ToggleWGPeer'](arg1);
+}
+
+export function UpdateAcmeReloadCmd(arg1) {
+  return window['go']['main']['App']['UpdateAcmeReloadCmd'](arg1);
 }
 
 export function UpdateBackendViaSSH() {

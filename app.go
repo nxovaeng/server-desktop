@@ -638,6 +638,66 @@ func (a *App) IssueDomainCert(req apiclient.IssueCertRequest) (apiclient.IssueCe
 	return c.IssueDomainCert(ctx, req)
 }
 
+func (a *App) ListAcmeAccounts() (apiclient.AcmeAccountListResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.AcmeAccountListResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.ListAcmeAccounts(ctx)
+}
+
+func (a *App) CreateAcmeAccount(req apiclient.CreateAcmeAccountRequest) (apiclient.AcmeAccountDTO, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.AcmeAccountDTO{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.CreateAcmeAccount(ctx, req)
+}
+
+func (a *App) DeleteAcmeAccount(id string) (apiclient.DeleteResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.DeleteResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.DeleteAcmeAccount(ctx, id)
+}
+
+func (a *App) ListAcmeCerts(accountID string) (apiclient.AcmeCertListResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.AcmeCertListResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.ListAcmeCerts(ctx, accountID)
+}
+
+func (a *App) RemoveAcmeCert(req apiclient.RemoveAcmeCertRequest) (apiclient.RemoveAcmeCertResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.RemoveAcmeCertResponse{}, err
+	}
+	ctx, cancel := a.callCtx()
+	defer cancel()
+	return c.RemoveAcmeCert(ctx, req)
+}
+
+func (a *App) UpdateAcmeReloadCmd(req apiclient.UpdateAcmeReloadCmdRequest) (apiclient.UpdateAcmeReloadCmdResponse, error) {
+	c, err := a.client()
+	if err != nil {
+		return apiclient.UpdateAcmeReloadCmdResponse{}, err
+	}
+	ctx, cancel := a.timeoutCtx(60 * time.Second)
+	defer cancel()
+	return c.UpdateAcmeReloadCmd(ctx, req)
+}
+
 // ===== WireGuard =====
 
 func (a *App) GetWGStatus() (apiclient.WGServiceStatus, error) {

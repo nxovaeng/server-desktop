@@ -18,6 +18,48 @@
 
     <n-data-table :columns="columns" :data="domains" :loading="loading" size="small" />
 
+    <n-card size="small" title="acme.sh 续期管理">
+      <template #header-extra>
+        <div class="flex gap-2 flex-wrap items-center">
+          <n-select
+            v-model:value="acmeAccountId"
+            :options="acmeAccountOptions"
+            size="small"
+            class="w-52"
+            placeholder="选择帐户"
+            @update:value="loadAcmeCerts"
+          />
+          <n-button size="small" secondary :disabled="!conn.status.connected" @click="showAccountModal = true">
+            新增帐户
+          </n-button>
+          <n-popconfirm
+            v-if="currentAcmeAccount && !currentAcmeAccount.is_default"
+            @positive-click="deleteAcmeAccount"
+          >
+            <template #trigger>
+              <n-button size="small" type="error" quaternary :disabled="!conn.status.connected">删除帐户</n-button>
+            </template>
+            确认删除帐户 {{ currentAcmeAccount.name }}？须先移除其全部证书，帐户目录与 cron 条目一并删除。
+          </n-popconfirm>
+          <n-button size="small" :disabled="!conn.status.connected" @click="loadAcme">刷新</n-button>
+        </div>
+      </template>
+
+      <div v-if="currentAcmeAccount" class="text-xs text-muted mb-2 break-all">
+        {{ currentAcmeAccount.is_default ? '默认帐户（现有布局）' : '独立帐户' }} · slug
+        <span class="mono">{{ currentAcmeAccount.slug }}</span> · CA {{ currentAcmeAccount.ca_server }}
+        <template v-if="currentAcmeAccount.email">· {{ currentAcmeAccount.email }}</template>
+        · 证书 {{ currentAcmeAccount.cert_count }} 张 · config-home
+        <span class="mono">{{ currentAcmeAccount.config_home }}</span>
+      </div>
+      <n-alert v-for="(w, i) in acmeWarnings" :key="i" type="warning" size="small" class="mb-2">{{ w }}</n-alert>
+      <n-data-table :columns="acmeColumns" :data="acmeCerts" :loading="acmeLoading" size="small" />
+      <div class="text-xs text-muted mt-2">
+        状态：已关联 = acme 续期与面板记录都有；仅 acme = 在续期但面板无记录；仅面板 = 面板有记录但不在 acme
+        续期列表（手动/上传证书）。移除只停续期，证书文件默认保留。
+      </div>
+    </n-card>
+
     <n-modal v-model:show="showModal" preset="card" :title="editingId ? '编辑域名' : '新增域名'" class="w-[620px]">
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="left" label-width="130" size="small">
         <n-form-item label="域名" path="domain" required>
@@ -135,8 +177,31 @@
     <n-modal v-model:show="showIssueModal" preset="card" title="通过 DNS API 自动申请 ACME 证书" class="w-[660px]">
       <n-form label-placement="left" label-width="135" size="small">
         <n-alert type="info" size="small" class="mb-3">
-          服务端将通过 DNS-01 自动完成验证与签发（支持泛域名），并将凭据交由 acme.sh 本地托管用于后续自动续期（面板数据库不落盘您的 API 密钥）。
+          服务端将通过 DNS-01 自动完成验证与签发（支持泛域名），并将凭据交由 acme.sh 本地托管用于后续自动续期（面板数据库不落盘您的 API 密钥）。每个帐户独立
+          config-home，凭据互不覆盖。
         </n-alert>
+
+        <div class="grid grid-cols-2 gap-3">
+          <n-form-item label="ACME 帐户">
+            <n-select v-model:value="issueForm.account_id" :options="acmeAccountOptions" placeholder="默认帐户" />
+          </n-form-item>
+          <n-form-item label="续期 reload 命令">
+            <n-select
+              v-model:value="issueReloadPreset"
+              :options="[
+                { label: 'reload nginx + restart xray（推荐）', value: 'nginx-xray' },
+                { label: '仅 reload nginx', value: 'nginx' },
+                { label: '自定义', value: 'custom' }
+              ]"
+            />
+          </n-form-item>
+        </div>
+        <n-form-item v-if="issueReloadPreset === 'custom'" label="自定义 reload">
+          <n-input v-model:value="issueReloadCustom" class="mono" placeholder="systemctl reload nginx; systemctl restart xray" />
+        </n-form-item>
+        <div class="text-xs text-muted -mt-1 mb-2">
+          stream 模式 xray 自终结 TLS，续期后须重启 xray 才换新证书；http 模式 reload nginx 即可。
+        </div>
 
         <div class="grid grid-cols-2 gap-3">
           <n-form-item label="申请域名" required>
@@ -251,15 +316,111 @@
         </div>
       </template>
     </n-modal>
+
+    <n-modal v-model:show="showAccountModal" preset="card" title="新增 ACME 帐户" class="w-[560px]">
+      <n-form label-placement="left" label-width="110" size="small">
+        <n-alert type="info" size="small" class="mb-3">
+          新帐户有独立的 config-home/cert-home（cert_dir/accounts/&lt;slug&gt;）与续期 cron，DNS
+          凭据只存该帐户的 acme.sh account.conf，面板数据库不存凭据。
+        </n-alert>
+        <n-form-item label="帐户名称" required>
+          <n-input v-model:value="accountForm.name" placeholder="如 CF 第二帐户" />
+        </n-form-item>
+        <n-form-item label="slug">
+          <div class="w-full space-y-1">
+            <n-input v-model:value="accountForm.slug" class="mono" placeholder="留空按名称派生，如 cf2" />
+            <div class="text-xs text-muted">小写字母/数字/连字符，决定帐户目录名；中文名称请手填。</div>
+          </div>
+        </n-form-item>
+        <div class="grid grid-cols-2 gap-3">
+          <n-form-item label="默认 CA">
+            <n-select
+              v-model:value="accountForm.ca_server"
+              :options="[
+                { label: 'Let\'s Encrypt', value: 'letsencrypt' },
+                { label: 'ZeroSSL', value: 'zerossl' }
+              ]"
+            />
+          </n-form-item>
+          <n-form-item label="邮箱备注">
+            <n-input v-model:value="accountForm.email" placeholder="签发时默认带入" />
+          </n-form-item>
+        </div>
+      </n-form>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button size="small" @click="showAccountModal = false">取消</n-button>
+          <n-button size="small" type="primary" :loading="accountSaving" @click="submitAccount">创建帐户</n-button>
+        </div>
+      </template>
+    </n-modal>
+
+    <n-modal v-model:show="showRemoveModal" preset="card" title="移除 acme 续期" class="w-[560px]">
+      <div class="space-y-3 text-sm">
+        <div>
+          确认把 <span class="mono font-medium">{{ removeTarget?.domain }}</span> 从 acme.sh
+          续期列表移除？过期不续费即此操作：cron 不再续期，证书文件默认保留，现网不受影响。
+        </div>
+        <n-checkbox v-model:checked="removeForm.delete_panel_record" :disabled="!removeTarget?.panel_domain_id">
+          同时删除面板域名记录{{ removeTarget?.panel_domain ? `（${removeTarget.panel_domain}）` : '' }}（被入站/订阅/API
+          反代引用时后端拒绝并点名）
+        </n-checkbox>
+        <div>
+          <n-checkbox v-model:checked="removeForm.delete_files">
+            同时删除证书文件（仅限该帐户 cert-home 内，cert-home 外的安装路径保留）
+          </n-checkbox>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button size="small" @click="showRemoveModal = false">取消</n-button>
+          <n-button size="small" type="error" :loading="removing" @click="submitRemove">确认移除</n-button>
+        </div>
+      </template>
+    </n-modal>
+
+    <n-modal v-model:show="showReloadModal" preset="card" title="编辑续期 reload 命令" class="w-[600px]">
+      <n-form label-placement="left" label-width="110" size="small">
+        <n-alert type="warning" size="small" class="mb-3">
+          保存走 acme.sh --install-cert：会把证书文件重新拷贝到现有安装路径，并立即执行一次该命令。
+        </n-alert>
+        <n-form-item label="域名">
+          <span class="mono">{{ reloadTarget?.domain }}</span>
+        </n-form-item>
+        <n-form-item label="预设">
+          <n-radio-group v-model:value="reloadPreset" size="small">
+            <n-radio-button value="nginx-xray">reload nginx + restart xray</n-radio-button>
+            <n-radio-button value="nginx">仅 reload nginx</n-radio-button>
+            <n-radio-button value="custom">自定义</n-radio-button>
+          </n-radio-group>
+        </n-form-item>
+        <n-form-item label="reload 命令">
+          <n-input
+            v-model:value="reloadCmdInput"
+            class="mono"
+            type="textarea"
+            :rows="2"
+            :readonly="reloadPreset !== 'custom'"
+            placeholder="systemctl reload nginx; systemctl restart xray"
+          />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <div class="flex justify-end gap-2">
+          <n-button size="small" @click="showReloadModal = false">取消</n-button>
+          <n-button size="small" type="primary" :loading="reloadSaving" @click="submitReload">保存并立即执行一次</n-button>
+        </div>
+      </template>
+    </n-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { h, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { NButton, NPopconfirm, NSpace, NTag, type DataTableColumns, type FormInst, type FormRules } from 'naive-ui'
 import { useFeedback } from '@/utils/feedback'
 import { desktopApi, formatError } from '@/api/client'
-import type { DomainDTO, DomainType } from '@/api/types'
+import type { AcmeAccountDTO, AcmeCertDTO, DomainDTO, DomainType } from '@/api/types'
 import { useConnectionStore } from '@/stores/connection'
 
 const conn = useConnectionStore()
@@ -285,7 +446,10 @@ const showIssueModal = ref(false)
 const issuing = ref(false)
 const issueOutput = ref('')
 const cfAuthMode = ref<'token' | 'key'>('token')
+const issueReloadPreset = ref<'nginx-xray' | 'nginx' | 'custom'>('nginx-xray')
+const issueReloadCustom = ref('')
 const issueForm = reactive({
+  account_id: '',
   domain: '',
   include_wildcard: true,
   type: 'direct' as 'direct' | 'cdn',
@@ -420,6 +584,245 @@ async function load() {
     message.error('加载域名列表失败: ' + formatError(err))
   } finally {
     loading.value = false
+  }
+  await loadAcme()
+}
+
+// ===== acme.sh 续期管理 =====
+const RELOAD_NGINX = 'systemctl reload nginx'
+const RELOAD_NGINX_XRAY = 'systemctl reload nginx; systemctl restart xray'
+
+const acmeAccounts = ref<AcmeAccountDTO[]>([])
+const acmeAccountId = ref('')
+const acmeCerts = ref<AcmeCertDTO[]>([])
+const acmeWarnings = ref<string[]>([])
+const acmeLoading = ref(false)
+
+const acmeAccountOptions = computed(() =>
+  acmeAccounts.value.map((a) => ({
+    label: `${a.name}（${a.slug}${a.is_default ? '，默认' : ''}，${a.cert_count} 张）`,
+    value: a.id
+  }))
+)
+const currentAcmeAccount = computed(() => acmeAccounts.value.find((a) => a.id === acmeAccountId.value) || null)
+
+function acmeStatusTag(c: AcmeCertDTO) {
+  if (c.status === 'linked') return h(NTag, { size: 'small', type: 'success' }, () => '已关联')
+  if (c.status === 'acme_only') return h(NTag, { size: 'small', type: 'warning' }, () => '仅 acme')
+  return h(NTag, { size: 'small' }, () => '仅面板')
+}
+
+const acmeColumns: DataTableColumns<AcmeCertDTO> = [
+  {
+    title: '域名',
+    key: 'domain',
+    width: 200,
+    render: (r) =>
+      h('div', { class: 'space-y-0.5' }, [
+        h('div', { class: 'mono font-medium break-all' }, r.domain),
+        r.san_domains ? h('div', { class: 'text-xs text-muted break-all' }, r.san_domains) : null
+      ])
+  },
+  { title: '状态', key: 'status', width: 85, render: (r) => acmeStatusTag(r) },
+  {
+    title: 'CA / 密钥',
+    key: 'ca',
+    width: 130,
+    render: (r) => [r.ca, r.key_length].filter(Boolean).join(' / ') || '-'
+  },
+  {
+    title: '到期',
+    key: 'expiry',
+    width: 150,
+    render: (r) => {
+      if (!r.cert_expiry_date) return '-'
+      const days = r.days_to_expiry ?? 0
+      const type = days <= 0 ? 'error' : days <= 30 ? 'warning' : 'success'
+      return h(NTag, { size: 'small', type }, () => `${r.cert_expiry_date!.slice(0, 10)} (剩 ${days} 天)`)
+    }
+  },
+  {
+    title: '下次续期',
+    key: 'next_renew',
+    width: 110,
+    render: (r) => (r.next_renew_at ? r.next_renew_at.slice(0, 10) : '-')
+  },
+  {
+    title: 'reload 命令',
+    key: 'reload_cmd',
+    ellipsis: { tooltip: true },
+    render: (r) => h('span', { class: 'mono text-xs' }, r.reload_cmd || '-')
+  },
+  {
+    title: '安装路径',
+    key: 'install_path',
+    ellipsis: { tooltip: true },
+    render: (r) => h('span', { class: 'mono text-xs' }, r.real_fullchain_path || r.cert_dir || '-')
+  },
+  {
+    title: '操作',
+    key: 'actions',
+    width: 150,
+    render: (r) =>
+      r.status === 'panel_only'
+        ? h('span', { class: 'text-xs text-muted' }, '不在续期列表')
+        : h(NSpace, { size: 'small' }, () => [
+            h(NButton, { size: 'tiny', onClick: () => openReload(r) }, () => 'reload'),
+            h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => openRemove(r) }, () => '移除')
+          ])
+  }
+]
+
+async function loadAcme() {
+  if (!conn.status.connected) return
+  try {
+    const res = await desktopApi.listAcmeAccounts()
+    acmeAccounts.value = res.accounts
+    if (!acmeAccounts.value.some((a) => a.id === acmeAccountId.value)) {
+      acmeAccountId.value = acmeAccounts.value.find((a) => a.is_default)?.id || acmeAccounts.value[0]?.id || ''
+    }
+    if (!issueForm.account_id) {
+      issueForm.account_id = acmeAccounts.value.find((a) => a.is_default)?.id || ''
+    }
+  } catch (err) {
+    message.error('加载 ACME 帐户失败: ' + formatError(err))
+    return
+  }
+  await loadAcmeCerts()
+}
+
+async function loadAcmeCerts() {
+  if (!conn.status.connected || !acmeAccountId.value) return
+  acmeLoading.value = true
+  try {
+    const res = await desktopApi.listAcmeCerts(acmeAccountId.value)
+    acmeCerts.value = res.certs
+    acmeWarnings.value = res.warnings || []
+  } catch (err) {
+    message.error('加载 acme 续期列表失败: ' + formatError(err))
+  } finally {
+    acmeLoading.value = false
+  }
+}
+
+const showAccountModal = ref(false)
+const accountSaving = ref(false)
+const accountForm = reactive({
+  name: '',
+  slug: '',
+  ca_server: 'letsencrypt' as 'letsencrypt' | 'zerossl',
+  email: ''
+})
+
+async function submitAccount() {
+  if (!accountForm.name.trim()) {
+    message.warning('请填写帐户名称')
+    return
+  }
+  accountSaving.value = true
+  try {
+    const acct = await desktopApi.createAcmeAccount({
+      name: accountForm.name.trim(),
+      slug: accountForm.slug.trim(),
+      ca_server: accountForm.ca_server,
+      email: accountForm.email.trim()
+    })
+    showAccountModal.value = false
+    Object.assign(accountForm, { name: '', slug: '', ca_server: 'letsencrypt', email: '' })
+    message.success(`帐户 ${acct.name} 已创建，签发时选择该帐户即可`)
+    acmeAccountId.value = acct.id
+    await loadAcme()
+  } catch (err) {
+    message.error('创建帐户失败: ' + formatError(err))
+  } finally {
+    accountSaving.value = false
+  }
+}
+
+async function deleteAcmeAccount() {
+  if (!currentAcmeAccount.value) return
+  try {
+    await desktopApi.deleteAcmeAccount(currentAcmeAccount.value.id)
+    message.success('帐户已删除')
+    acmeAccountId.value = ''
+    await loadAcme()
+  } catch (err) {
+    message.error('删除帐户失败: ' + formatError(err))
+  }
+}
+
+const showRemoveModal = ref(false)
+const removing = ref(false)
+const removeTarget = ref<AcmeCertDTO | null>(null)
+const removeForm = reactive({ delete_panel_record: false, delete_files: false })
+
+function openRemove(c: AcmeCertDTO) {
+  removeTarget.value = c
+  Object.assign(removeForm, { delete_panel_record: false, delete_files: false })
+  showRemoveModal.value = true
+}
+
+async function submitRemove() {
+  if (!removeTarget.value) return
+  removing.value = true
+  try {
+    const res = await desktopApi.removeAcmeCert({
+      account_id: acmeAccountId.value,
+      domain: removeTarget.value.domain,
+      delete_panel_record: removeForm.delete_panel_record,
+      delete_files: removeForm.delete_files
+    })
+    showRemoveModal.value = false
+    message.success(
+      `${res.domain} 已移出续期列表${res.panel_record_deleted ? '，面板记录已删' : ''}${res.files_deleted ? '，证书文件已删' : ''}`
+    )
+    await load()
+  } catch (err) {
+    message.error('移除失败: ' + formatError(err))
+  } finally {
+    removing.value = false
+  }
+}
+
+const showReloadModal = ref(false)
+const reloadSaving = ref(false)
+const reloadTarget = ref<AcmeCertDTO | null>(null)
+const reloadPreset = ref<'nginx-xray' | 'nginx' | 'custom'>('nginx-xray')
+const reloadCmdInput = ref('')
+
+watch(reloadPreset, (preset) => {
+  if (preset === 'nginx') reloadCmdInput.value = RELOAD_NGINX
+  if (preset === 'nginx-xray') reloadCmdInput.value = RELOAD_NGINX_XRAY
+})
+
+function openReload(c: AcmeCertDTO) {
+  reloadTarget.value = c
+  reloadCmdInput.value = c.reload_cmd || RELOAD_NGINX_XRAY
+  reloadPreset.value =
+    reloadCmdInput.value === RELOAD_NGINX ? 'nginx' : reloadCmdInput.value === RELOAD_NGINX_XRAY ? 'nginx-xray' : 'custom'
+  showReloadModal.value = true
+}
+
+async function submitReload() {
+  if (!reloadTarget.value) return
+  if (!reloadCmdInput.value.trim()) {
+    message.warning('reload 命令不能为空')
+    return
+  }
+  reloadSaving.value = true
+  try {
+    await desktopApi.updateAcmeReloadCmd({
+      account_id: acmeAccountId.value,
+      domain: reloadTarget.value.domain,
+      reload_cmd: reloadCmdInput.value.trim()
+    })
+    showReloadModal.value = false
+    message.success('reload 命令已保存并执行一次')
+    await loadAcmeCerts()
+  } catch (err) {
+    message.error('保存 reload 命令失败: ' + formatError(err))
+  } finally {
+    reloadSaving.value = false
   }
 }
 
@@ -565,6 +968,13 @@ async function submitIssue() {
   issueOutput.value = ''
   try {
     const res = await desktopApi.issueDomainCert({
+      account_id: issueForm.account_id,
+      reload_cmd:
+        issueReloadPreset.value === 'nginx'
+          ? RELOAD_NGINX
+          : issueReloadPreset.value === 'custom'
+            ? issueReloadCustom.value.trim()
+            : RELOAD_NGINX_XRAY,
       domain: issueForm.domain.trim(),
       include_wildcard: issueForm.include_wildcard,
       type: issueForm.type,
@@ -580,6 +990,9 @@ async function submitIssue() {
       force: issueForm.force
     })
     issueOutput.value = res.output || '签发成功'
+    for (const w of res.warnings || []) {
+      message.warning(w)
+    }
     message.success(
       res.reused_existing
         ? `域名 ${res.domain.domain} 已有有效证书，已同步导入`

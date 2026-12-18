@@ -24,6 +24,8 @@ export function ConnectPVPN(arg1:string,arg2:string,arg3:boolean):Promise<apicli
 
 export function ConnectProfile(arg1:string,arg2:boolean):Promise<session.ConnectionStatus>;
 
+export function CreateAcmeAccount(arg1:apiclient.CreateAcmeAccountRequest):Promise<apiclient.AcmeAccountDTO>;
+
 export function CreateDomain(arg1:apiclient.UpsertDomainRequest):Promise<apiclient.DomainDTO>;
 
 export function CreateInbound(arg1:apiclient.UpsertInboundRequest):Promise<apiclient.InboundDTO>;
@@ -37,6 +39,8 @@ export function CreateToken(arg1:apiclient.CreateTokenRequest):Promise<apiclient
 export function CreateUser(arg1:apiclient.CreateUserRequest):Promise<apiclient.UserDTO>;
 
 export function CreateWGPeer(arg1:apiclient.UpsertWGPeerRequest):Promise<apiclient.WGPeerDTO>;
+
+export function DeleteAcmeAccount(arg1:string):Promise<apiclient.DeleteResponse>;
 
 export function DeleteDomain(arg1:string):Promise<apiclient.DeleteResponse>;
 
@@ -142,6 +146,10 @@ export function IssueDomainCert(arg1:apiclient.IssueCertRequest):Promise<apiclie
 
 export function LastAPIError():Promise<main.APIErrorInfo>;
 
+export function ListAcmeAccounts():Promise<apiclient.AcmeAccountListResponse>;
+
+export function ListAcmeCerts(arg1:string):Promise<apiclient.AcmeCertListResponse>;
+
 export function ListDomains():Promise<apiclient.DomainListResponse>;
 
 export function ListInbounds():Promise<apiclient.InboundListResponse>;
@@ -169,6 +177,8 @@ export function ParseWireGuardOutbound(arg1:string):Promise<apiclient.ParsedWire
 export function PrecheckFrontMode(arg1:string):Promise<apiclient.FrontModePrecheckReport>;
 
 export function PreviewStreamIncludeFix():Promise<apiclient.StreamIncludePreview>;
+
+export function RemoveAcmeCert(arg1:apiclient.RemoveAcmeCertRequest):Promise<apiclient.RemoveAcmeCertResponse>;
 
 export function ResetUserTraffic(arg1:string):Promise<apiclient.UserDTO>;
 
@@ -207,6 +217,8 @@ export function ToggleRouting(arg1:string):Promise<apiclient.RoutingRuleDTO>;
 export function ToggleUser(arg1:string):Promise<apiclient.UserDTO>;
 
 export function ToggleWGPeer(arg1:number):Promise<apiclient.WGPeerDTO>;
+
+export function UpdateAcmeReloadCmd(arg1:apiclient.UpdateAcmeReloadCmdRequest):Promise<apiclient.UpdateAcmeReloadCmdResponse>;
 
 export function UpdateBackendViaSSH():Promise<session.BackendUpdateResult>;
 

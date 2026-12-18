@@ -377,6 +377,28 @@ func (c *Client) UploadDomainCert(ctx context.Context, req UploadCertRequest) (D
 func (c *Client) IssueDomainCert(ctx context.Context, req IssueCertRequest) (IssueCertResponse, error) {
 	return doEnvelope[IssueCertResponse](ctx, c, http.MethodPost, "/api/v1/domains/issue-cert", req)
 }
+func (c *Client) ListAcmeAccounts(ctx context.Context) (AcmeAccountListResponse, error) {
+	return doEnvelope[AcmeAccountListResponse](ctx, c, http.MethodGet, "/api/v1/domains/acme/accounts", nil)
+}
+func (c *Client) CreateAcmeAccount(ctx context.Context, req CreateAcmeAccountRequest) (AcmeAccountDTO, error) {
+	return doEnvelope[AcmeAccountDTO](ctx, c, http.MethodPost, "/api/v1/domains/acme/accounts", req)
+}
+func (c *Client) DeleteAcmeAccount(ctx context.Context, id string) (DeleteResponse, error) {
+	return doEnvelope[DeleteResponse](ctx, c, http.MethodDelete, "/api/v1/domains/acme/accounts/"+url.PathEscape(id), nil)
+}
+func (c *Client) ListAcmeCerts(ctx context.Context, accountID string) (AcmeCertListResponse, error) {
+	path := "/api/v1/domains/acme/certs"
+	if accountID != "" {
+		path += "?account_id=" + url.QueryEscape(accountID)
+	}
+	return doEnvelope[AcmeCertListResponse](ctx, c, http.MethodGet, path, nil)
+}
+func (c *Client) RemoveAcmeCert(ctx context.Context, req RemoveAcmeCertRequest) (RemoveAcmeCertResponse, error) {
+	return doEnvelope[RemoveAcmeCertResponse](ctx, c, http.MethodPost, "/api/v1/domains/acme/remove", req)
+}
+func (c *Client) UpdateAcmeReloadCmd(ctx context.Context, req UpdateAcmeReloadCmdRequest) (UpdateAcmeReloadCmdResponse, error) {
+	return doEnvelope[UpdateAcmeReloadCmdResponse](ctx, c, http.MethodPost, "/api/v1/domains/acme/reload-cmd", req)
+}
 
 // WireGuard
 func (c *Client) GetWGStatus(ctx context.Context) (WGServiceStatus, error) {

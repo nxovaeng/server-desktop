@@ -1,5 +1,235 @@
 export namespace apiclient {
 	
+	export class AcmeAccountDTO {
+	    id: string;
+	    name: string;
+	    slug: string;
+	    ca_server: string;
+	    email: string;
+	    is_default: boolean;
+	    cert_count: number;
+	    config_home: string;
+	    cert_home: string;
+	    created_at: string;
+	    updated_at: string;
+
+	    static createFrom(source: any = {}) {
+	        return new AcmeAccountDTO(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.slug = source["slug"];
+	        this.ca_server = source["ca_server"];
+	        this.email = source["email"];
+	        this.is_default = source["is_default"];
+	        this.cert_count = source["cert_count"];
+	        this.config_home = source["config_home"];
+	        this.cert_home = source["cert_home"];
+	        this.created_at = source["created_at"];
+	        this.updated_at = source["updated_at"];
+	    }
+	}
+	export class AcmeAccountListResponse {
+	    accounts: AcmeAccountDTO[];
+
+	    static createFrom(source: any = {}) {
+	        return new AcmeAccountListResponse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.accounts = this.convertValues(source["accounts"], AcmeAccountDTO);
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AcmeCertDTO {
+	    account_id: string;
+	    domain: string;
+	    san_domains: string;
+	    key_length: string;
+	    is_ecc: boolean;
+	    ca: string;
+	    created_at: string;
+	    next_renew_at?: string;
+	    reload_cmd: string;
+	    real_cert_path: string;
+	    real_key_path: string;
+	    real_fullchain_path: string;
+	    cert_dir: string;
+	    status: string;
+	    panel_domain_id: string;
+	    panel_domain: string;
+	    cert_expiry_date?: string;
+	    days_to_expiry?: number;
+
+	    static createFrom(source: any = {}) {
+	        return new AcmeCertDTO(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account_id = source["account_id"];
+	        this.domain = source["domain"];
+	        this.san_domains = source["san_domains"];
+	        this.key_length = source["key_length"];
+	        this.is_ecc = source["is_ecc"];
+	        this.ca = source["ca"];
+	        this.created_at = source["created_at"];
+	        this.next_renew_at = source["next_renew_at"];
+	        this.reload_cmd = source["reload_cmd"];
+	        this.real_cert_path = source["real_cert_path"];
+	        this.real_key_path = source["real_key_path"];
+	        this.real_fullchain_path = source["real_fullchain_path"];
+	        this.cert_dir = source["cert_dir"];
+	        this.status = source["status"];
+	        this.panel_domain_id = source["panel_domain_id"];
+	        this.panel_domain = source["panel_domain"];
+	        this.cert_expiry_date = source["cert_expiry_date"];
+	        this.days_to_expiry = source["days_to_expiry"];
+	    }
+	}
+	export class AcmeCertListResponse {
+	    account: AcmeAccountDTO;
+	    certs: AcmeCertDTO[];
+	    warnings: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new AcmeCertListResponse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account = this.convertValues(source["account"], AcmeAccountDTO);
+	        this.certs = this.convertValues(source["certs"], AcmeCertDTO);
+	        this.warnings = source["warnings"];
+	    }
+
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class CreateAcmeAccountRequest {
+	    name: string;
+	    slug?: string;
+	    ca_server?: string;
+	    email?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new CreateAcmeAccountRequest(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.slug = source["slug"];
+	        this.ca_server = source["ca_server"];
+	        this.email = source["email"];
+	    }
+	}
+	export class RemoveAcmeCertRequest {
+	    account_id?: string;
+	    domain: string;
+	    delete_panel_record: boolean;
+	    delete_files: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new RemoveAcmeCertRequest(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account_id = source["account_id"];
+	        this.domain = source["domain"];
+	        this.delete_panel_record = source["delete_panel_record"];
+	        this.delete_files = source["delete_files"];
+	    }
+	}
+	export class RemoveAcmeCertResponse {
+	    domain: string;
+	    removed: boolean;
+	    panel_record_deleted: boolean;
+	    files_deleted: boolean;
+	    output: string;
+
+	    static createFrom(source: any = {}) {
+	        return new RemoveAcmeCertResponse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.domain = source["domain"];
+	        this.removed = source["removed"];
+	        this.panel_record_deleted = source["panel_record_deleted"];
+	        this.files_deleted = source["files_deleted"];
+	        this.output = source["output"];
+	    }
+	}
+	export class UpdateAcmeReloadCmdRequest {
+	    account_id?: string;
+	    domain: string;
+	    reload_cmd: string;
+
+	    static createFrom(source: any = {}) {
+	        return new UpdateAcmeReloadCmdRequest(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account_id = source["account_id"];
+	        this.domain = source["domain"];
+	        this.reload_cmd = source["reload_cmd"];
+	    }
+	}
+	export class UpdateAcmeReloadCmdResponse {
+	    domain: string;
+	    reload_cmd: string;
+	    output: string;
+
+	    static createFrom(source: any = {}) {
+	        return new UpdateAcmeReloadCmdResponse(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.domain = source["domain"];
+	        this.reload_cmd = source["reload_cmd"];
+	        this.output = source["output"];
+	    }
+	}
 	export class APINginxResponse {
 	    enabled: boolean;
 	    domain: string;
@@ -1072,6 +1302,8 @@ export namespace apiclient {
 	    }
 	}
 	export class IssueCertRequest {
+	    account_id?: string;
+	    reload_cmd?: string;
 	    domain: string;
 	    include_wildcard: boolean;
 	    type?: string;
@@ -1092,6 +1324,8 @@ export namespace apiclient {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.account_id = source["account_id"];
+	        this.reload_cmd = source["reload_cmd"];
 	        this.domain = source["domain"];
 	        this.include_wildcard = source["include_wildcard"];
 	        this.type = source["type"];
@@ -1109,10 +1343,12 @@ export namespace apiclient {
 	}
 	export class IssueCertResponse {
 	    domain: DomainDTO;
+	    account_id: string;
 	    provider: string;
 	    ca_server: string;
 	    reused_existing: boolean;
 	    output: string;
+	    warnings: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new IssueCertResponse(source);
@@ -1121,10 +1357,12 @@ export namespace apiclient {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.domain = this.convertValues(source["domain"], DomainDTO);
+	        this.account_id = source["account_id"];
 	        this.provider = source["provider"];
 	        this.ca_server = source["ca_server"];
 	        this.reused_existing = source["reused_existing"];
 	        this.output = source["output"];
+	        this.warnings = source["warnings"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -507,6 +507,8 @@ type UploadCertRequest struct {
 }
 
 type IssueCertRequest struct {
+	AccountID       string `json:"account_id,omitempty"`
+	ReloadCmd       string `json:"reload_cmd,omitempty"`
 	Domain          string `json:"domain"`
 	IncludeWildcard bool   `json:"include_wildcard"`
 	Type            string `json:"type,omitempty"`
@@ -524,10 +526,91 @@ type IssueCertRequest struct {
 
 type IssueCertResponse struct {
 	Domain         DomainDTO `json:"domain"`
+	AccountID      string    `json:"account_id"`
 	Provider       string    `json:"provider"`
 	CAServer       string    `json:"ca_server"`
 	ReusedExisting bool      `json:"reused_existing"`
 	Output         string    `json:"output"`
+	Warnings       []string  `json:"warnings"`
+}
+
+type AcmeAccountDTO struct {
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Slug       string    `json:"slug"`
+	CAServer   string    `json:"ca_server"`
+	Email      string    `json:"email"`
+	IsDefault  bool      `json:"is_default"`
+	CertCount  int       `json:"cert_count"`
+	ConfigHome string    `json:"config_home"`
+	CertHome   string    `json:"cert_home"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type AcmeAccountListResponse struct {
+	Accounts []AcmeAccountDTO `json:"accounts"`
+}
+
+type CreateAcmeAccountRequest struct {
+	Name     string `json:"name"`
+	Slug     string `json:"slug,omitempty"`
+	CAServer string `json:"ca_server,omitempty"`
+	Email    string `json:"email,omitempty"`
+}
+
+type AcmeCertDTO struct {
+	AccountID      string     `json:"account_id"`
+	Domain         string     `json:"domain"`
+	SANDomains     string     `json:"san_domains"`
+	KeyLength      string     `json:"key_length"`
+	IsECC          bool       `json:"is_ecc"`
+	CA             string     `json:"ca"`
+	CreatedAt      string     `json:"created_at"`
+	NextRenewAt    *time.Time `json:"next_renew_at"`
+	ReloadCmd      string     `json:"reload_cmd"`
+	RealCertPath   string     `json:"real_cert_path"`
+	RealKeyPath    string     `json:"real_key_path"`
+	RealFullChain  string     `json:"real_fullchain_path"`
+	CertDir        string     `json:"cert_dir"`
+	Status         string     `json:"status"`
+	PanelDomainID  string     `json:"panel_domain_id"`
+	PanelDomain    string     `json:"panel_domain"`
+	CertExpiryDate *time.Time `json:"cert_expiry_date"`
+	DaysToExpiry   *int       `json:"days_to_expiry"`
+}
+
+type AcmeCertListResponse struct {
+	Account  AcmeAccountDTO `json:"account"`
+	Certs    []AcmeCertDTO  `json:"certs"`
+	Warnings []string       `json:"warnings"`
+}
+
+type RemoveAcmeCertRequest struct {
+	AccountID         string `json:"account_id,omitempty"`
+	Domain            string `json:"domain"`
+	DeletePanelRecord bool   `json:"delete_panel_record"`
+	DeleteFiles       bool   `json:"delete_files"`
+}
+
+type RemoveAcmeCertResponse struct {
+	Domain             string `json:"domain"`
+	Removed            bool   `json:"removed"`
+	PanelRecordDeleted bool   `json:"panel_record_deleted"`
+	FilesDeleted       bool   `json:"files_deleted"`
+	Output             string `json:"output"`
+}
+
+type UpdateAcmeReloadCmdRequest struct {
+	AccountID string `json:"account_id,omitempty"`
+	Domain    string `json:"domain"`
+	ReloadCmd string `json:"reload_cmd"`
+}
+
+type UpdateAcmeReloadCmdResponse struct {
+	Domain    string `json:"domain"`
+	ReloadCmd string `json:"reload_cmd"`
+	Output    string `json:"output"`
 }
 
 type WGServiceStatus struct {

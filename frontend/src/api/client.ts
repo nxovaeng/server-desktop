@@ -1,4 +1,12 @@
 import type {
+  AcmeAccountDTO,
+  AcmeAccountListResponse,
+  AcmeCertListResponse,
+  CreateAcmeAccountRequest,
+  RemoveAcmeCertRequest,
+  RemoveAcmeCertResponse,
+  UpdateAcmeReloadCmdRequest,
+  UpdateAcmeReloadCmdResponse,
   APINginxResponse,
   APITokenDTO,
   AuditLogListResponse,
@@ -223,6 +231,12 @@ interface WailsAppBinding {
   ImportSingleCert(req: ImportCertRequest): Promise<DomainDTO>
   UploadDomainCert(req: UploadCertRequest): Promise<DomainDTO>
   IssueDomainCert(req: IssueCertRequest): Promise<IssueCertResponse>
+  ListAcmeAccounts(): Promise<AcmeAccountListResponse>
+  CreateAcmeAccount(req: CreateAcmeAccountRequest): Promise<AcmeAccountDTO>
+  DeleteAcmeAccount(id: string): Promise<DeleteResponse>
+  ListAcmeCerts(accountID: string): Promise<AcmeCertListResponse>
+  RemoveAcmeCert(req: RemoveAcmeCertRequest): Promise<RemoveAcmeCertResponse>
+  UpdateAcmeReloadCmd(req: UpdateAcmeReloadCmdRequest): Promise<UpdateAcmeReloadCmdResponse>
 
   GetWGStatus(): Promise<WGServiceStatus>
   SetupWGEnv(): Promise<WGSetupEnvResponse>
@@ -434,6 +448,12 @@ const rawDesktopApi = {
   importSingleCert: (req: ImportCertRequest) => getApp().ImportSingleCert(req),
   uploadDomainCert: (req: UploadCertRequest) => getApp().UploadDomainCert(req),
   issueDomainCert: (req: IssueCertRequest) => getApp().IssueDomainCert(req),
+  listAcmeAccounts: () => getApp().ListAcmeAccounts(),
+  createAcmeAccount: (req: CreateAcmeAccountRequest) => getApp().CreateAcmeAccount(req),
+  deleteAcmeAccount: (id: string) => getApp().DeleteAcmeAccount(id),
+  listAcmeCerts: (accountID: string) => getApp().ListAcmeCerts(accountID),
+  removeAcmeCert: (req: RemoveAcmeCertRequest) => getApp().RemoveAcmeCert(req),
+  updateAcmeReloadCmd: (req: UpdateAcmeReloadCmdRequest) => getApp().UpdateAcmeReloadCmd(req),
 
   getWGStatus: () => getApp().GetWGStatus(),
   setupWGEnv: () => getApp().SetupWGEnv(),
